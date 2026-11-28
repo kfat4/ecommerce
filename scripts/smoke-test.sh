@@ -68,6 +68,11 @@ place_order() {  # place_order <idempotency-key> <productId> <quantity>
           -H "Idempotency-Key: $1" -d "{\"items\":[{\"productId\":\"$2\",\"quantity\":$3}]}"
 }
 
+# order-service is often the last service to start, and the gateway only sees it once its Eureka
+# and load-balancer caches refresh. Until then the gateway answers 503 from the fallback, so wait
+# for an authenticated read before the first order (an unauthenticated one stops at the gateway).
+orders_reachable() { [[ "$(request GET /api/v1/orders -H "Authorization: Bearer ${TOKEN}")" == "200" ]]; }
+
 order_is_final() {  # order_is_final <orderId>
   [[ "$(request GET "/api/v1/orders/$1" -H "Authorization: Bearer ${TOKEN}")" == "200" ]] || return 1
   ORDER_STATUS="$(json 'd["status"]')"
@@ -114,6 +119,8 @@ status="$(request GET /api/v1/orders)"
 pass "protected endpoint rejects a request without a token (401)"
 
 log "3. Order saga"
+wait_until "$STARTUP_TIMEOUT" "order-service behind the gateway" orders_reachable
+pass "order-service is reachable through the gateway"
 # The first order also waits for every saga participant to have joined its consumer group.
 SAGA_TIMEOUT_BACKUP="$SAGA_TIMEOUT"; SAGA_TIMEOUT="$STARTUP_TIMEOUT"
 expect_order "happy path (PRD-1003 x2)" PRD-1003 2 CONFIRMED
