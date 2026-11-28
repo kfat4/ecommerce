@@ -27,11 +27,11 @@ import java.util.List;
 public class AuthController {
 
     private final AuthService authService;
-    private final UserAccountRepository users;
+    private final UserAccountRepository userAccountRepository;
 
-    public AuthController(AuthService authService, UserAccountRepository users) {
+    public AuthController(AuthService authService, UserAccountRepository userAccountRepository) {
         this.authService = authService;
-        this.users = users;
+        this.userAccountRepository = userAccountRepository;
     }
 
     @PostMapping("/register")
@@ -50,7 +50,7 @@ public class AuthController {
     @GetMapping("/me")
     UserResponse me() {
         var id = CurrentUser.id();
-        var user = users.findById(id).orElseThrow(() -> new ResourceNotFoundException("User", id));
+        var user = userAccountRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("User", id));
         return new UserResponse(user.getId(), user.getEmail(), user.getFullName(), user.getRoles());
     }
 

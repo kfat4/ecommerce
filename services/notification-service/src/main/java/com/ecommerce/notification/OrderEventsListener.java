@@ -23,17 +23,17 @@ public class OrderEventsListener {
 
     private static final Logger log = LoggerFactory.getLogger(OrderEventsListener.class);
 
-    private final MessageReader reader;
-    private final NotificationRepository repository;
+    private final MessageReader messageReader;
+    private final NotificationRepository notificationRepository;
 
-    public OrderEventsListener(MessageReader reader, NotificationRepository repository) {
-        this.reader = reader;
-        this.repository = repository;
+    public OrderEventsListener(MessageReader messageReader, NotificationRepository notificationRepository) {
+        this.messageReader = messageReader;
+        this.notificationRepository = notificationRepository;
     }
 
     @KafkaListener(topics = Topics.ORDER_EVENTS)
     public void onOrderEvent(ConsumerRecord<String, String> record) {
-        IncomingMessage message = reader.read(record);
+        IncomingMessage message = messageReader.read(record);
         Notification notification = switch (message.payload()) {
             case OrderConfirmedEvent e -> new Notification(message.messageId(), e.customerId(), e.orderId(), "EMAIL",
                     "Your order is confirmed",
@@ -48,7 +48,7 @@ public class OrderEventsListener {
             return;
         }
         try {
-            repository.insert(notification);
+            notificationRepository.insert(notification);
             log.info("[EMAIL] to customer={} : {}", notification.customerId(), notification.subject());
         } catch (DuplicateKeyException duplicate) {
             log.info("Duplicate event {} ignored", message.messageId());

@@ -15,7 +15,7 @@ import org.springframework.data.mongodb.config.EnableMongoAuditing;
 public class MongoConfig {
 
     @Bean
-    MongoTransactionManager transactionManager(MongoDatabaseFactory databaseFactory) {
-        return new MongoTransactionManager(databaseFactory);
+    MongoTransactionManager transactionManager(MongoDatabaseFactory mongoDatabaseFactory) {
+        return new MongoTransactionManager(mongoDatabaseFactory);
     }
 }

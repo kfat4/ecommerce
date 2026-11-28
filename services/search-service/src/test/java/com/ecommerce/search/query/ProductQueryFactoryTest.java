@@ -18,12 +18,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** Verifies the generated Elasticsearch query DSL without a running cluster. */
 class ProductQueryFactoryTest {
 
-    private final ProductQueryFactory factory =
+    private final ProductQueryFactory productQueryFactory =
             new ProductQueryFactory(new SearchIndexProperties("products", "products-v1", null));
 
     @Test
     void fullTextSearchIsFuzzyAndFiltersAreNotScored() {
-        JsonNode body = json(factory.search(new ProductSearchCriteria("laptpo", "electronics",
+        JsonNode body = json(productQueryFactory.search(new ProductSearchCriteria("laptpo", "electronics",
                 new BigDecimal("100"), new BigDecimal("2000"), SortOption.PRICE_ASC, 2, 10)));
 
         JsonNode bool = body.at("/query/bool");
@@ -47,7 +47,7 @@ class ProductQueryFactoryTest {
 
     @Test
     void emptyQueryMatchesAllVisibleProducts() {
-        JsonNode body = json(factory.search(new ProductSearchCriteria(" ", null, null, null, null, 0, 20)));
+        JsonNode body = json(productQueryFactory.search(new ProductSearchCriteria(" ", null, null, null, null, 0, 20)));
 
         assertThat(body.at("/query/bool/must/0").has("match_all")).isTrue();
         assertThat(body.at("/query/bool/filter").size()).isEqualTo(1); // only the visibility filter
@@ -58,12 +58,12 @@ class ProductQueryFactoryTest {
     void deepPagingBeyondResultWindowIsRejected() {
         var criteria = new ProductSearchCriteria("x", null, null, null, null, 100, 100);
 
-        assertThatThrownBy(() -> factory.search(criteria)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> productQueryFactory.search(criteria)).isInstanceOf(BusinessException.class);
     }
 
     @Test
     void suggestUsesSearchAsYouTypeSubfields() {
-        JsonNode body = json(factory.suggest("noi", 5));
+        JsonNode body = json(productQueryFactory.suggest("noi", 5));
 
         JsonNode multiMatch = body.at("/query/bool/must/0/multi_match");
         assertThat(multiMatch.at("/type").asString()).isEqualTo("bool_prefix");

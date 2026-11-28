@@ -18,11 +18,11 @@ public class ProductProjection {
 
     private static final Logger log = LoggerFactory.getLogger(ProductProjection.class);
 
-    private final ProductIndex index;
+    private final ProductIndex productIndex;
     private final MeterRegistry meterRegistry;
 
-    public ProductProjection(ProductIndex index, MeterRegistry meterRegistry) {
-        this.index = index;
+    public ProductProjection(ProductIndex productIndex, MeterRegistry meterRegistry) {
+        this.productIndex = productIndex;
         this.meterRegistry = meterRegistry;
     }
 
@@ -32,7 +32,7 @@ public class ProductProjection {
             case ProductUpsertedEvent upserted -> ProductDocument.from(upserted);
             case ProductDeletedEvent deleted -> ProductDocument.tombstone(deleted);
         };
-        WriteResult result = index.upsert(document);
+        WriteResult result = productIndex.upsert(document);
         // ecommerce_search_projection_total{event,result}: a high "stale" share means many duplicates/reorderings.
         Counter.builder("ecommerce.search.projection")
                 .description("Catalogue events applied to (or rejected by) the search index")

@@ -31,19 +31,20 @@ public class ElasticsearchProductIndex implements ProductIndex {
     private static final Logger log = LoggerFactory.getLogger(ElasticsearchProductIndex.class);
     private static final int VERSION_CONFLICT = 409;
 
-    private final ElasticsearchClient client;
-    private final SearchIndexProperties properties;
+    private final ElasticsearchClient elasticsearchClient;
+    private final SearchIndexProperties searchIndexProperties;
 
-    public ElasticsearchProductIndex(ElasticsearchClient client, SearchIndexProperties properties) {
-        this.client = client;
-        this.properties = properties;
+    public ElasticsearchProductIndex(ElasticsearchClient elasticsearchClient,
+                                     SearchIndexProperties searchIndexProperties) {
+        this.elasticsearchClient = elasticsearchClient;
+        this.searchIndexProperties = searchIndexProperties;
     }
 
     @Override
     public WriteResult upsert(ProductDocument document) {
         try {
-            client.index(i -> i
-                    .index(properties.alias())
+            elasticsearchClient.index(i -> i
+                    .index(searchIndexProperties.alias())
                     .id(document.id())
                     .version(document.version())
                     .versionType(VersionType.External)
@@ -67,14 +68,14 @@ public class ElasticsearchProductIndex implements ProductIndex {
         BulkRequest.Builder bulk = new BulkRequest.Builder();
         for (ProductDocument document : documents) {
             bulk.operations(op -> op.index(i -> i
-                    .index(properties.alias())
+                    .index(searchIndexProperties.alias())
                     .id(document.id())
                     .version(document.version())
                     .versionType(VersionType.External)
                     .document(document)));
         }
         try {
-            BulkResponse response = client.bulk(bulk.build());
+            BulkResponse response = elasticsearchClient.bulk(bulk.build());
             int applied = 0;
             int stale = 0;
             int failed = 0;

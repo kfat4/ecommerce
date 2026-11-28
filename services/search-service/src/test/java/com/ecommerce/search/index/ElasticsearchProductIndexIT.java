@@ -36,46 +36,51 @@ class ElasticsearchProductIndexIT {
                     .withEnv("xpack.security.enabled", "false")
                     .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m");
 
-    static Rest5Client restClient;
-    static ElasticsearchClient client;
-    static ElasticsearchProductIndex index;
-    static ProductSearchService search;
+    static Rest5Client rest5Client;
+    static ElasticsearchClient elasticsearchClient;
+    static ElasticsearchProductIndex elasticsearchProductIndex;
+    static ProductSearchService productSearchService;
 
     @BeforeAll
     static void setUp() throws Exception {
-        restClient = Rest5Client.builder(URI.create("http://" + ES.getHttpHostAddress())).build();
-        client = new ElasticsearchClient(new Rest5ClientTransport(restClient, new Jackson3JsonpMapper()));
+        rest5Client = Rest5Client.builder(URI.create("http://" + ES.getHttpHostAddress())).build();
+        elasticsearchClient = new ElasticsearchClient(new Rest5ClientTransport(rest5Client, new Jackson3JsonpMapper()));
         var properties = new SearchIndexProperties(null, null, null);
-        new IndexBootstrap(client, properties).run(null);
-        new IndexBootstrap(client, properties).run(null); // second replica starting: must be a no-op
-        index = new ElasticsearchProductIndex(client, properties);
-        search = new ProductSearchService(client, new ProductQueryFactory(properties));
+        new IndexBootstrap(elasticsearchClient, properties).run(null);
+        new IndexBootstrap(elasticsearchClient, properties).run(null); // second replica starting: must be a no-op
+        elasticsearchProductIndex = new ElasticsearchProductIndex(elasticsearchClient, properties);
+        productSearchService = new ProductSearchService(elasticsearchClient, new ProductQueryFactory(properties));
     }
 
     @AfterAll
     static void tearDown() throws Exception {
-        restClient.close();
+        rest5Client.close();
     }
 
     @Test
     void externalVersioningRejectsDuplicatesAndOlderVersions() {
-        assertThat(index.upsert(doc("PRD-1", 3, "Laptop Pro 14", "1499.00"))).isEqualTo(WriteResult.APPLIED);
-        assertThat(index.upsert(doc("PRD-1", 3, "Laptop Pro 14", "1499.00"))).isEqualTo(WriteResult.STALE);
-        assertThat(index.upsert(doc("PRD-1", 2, "Old name", "999.00"))).isEqualTo(WriteResult.STALE);
-        assertThat(index.upsert(doc("PRD-1", 4, "Laptop Pro 14 (2026)", "1399.00"))).isEqualTo(WriteResult.APPLIED);
+        assertThat(elasticsearchProductIndex.upsert(doc("PRD-1", 3, "Laptop Pro 14", "1499.00")))
+                .isEqualTo(WriteResult.APPLIED);
+        assertThat(elasticsearchProductIndex.upsert(doc("PRD-1", 3, "Laptop Pro 14", "1499.00")))
+                .isEqualTo(WriteResult.STALE);
+        assertThat(elasticsearchProductIndex.upsert(doc("PRD-1", 2, "Old name", "999.00")))
+                .isEqualTo(WriteResult.STALE);
+        assertThat(elasticsearchProductIndex.upsert(doc("PRD-1", 4, "Laptop Pro 14 (2026)", "1399.00")))
+                .isEqualTo(WriteResult.APPLIED);
     }
 
     @Test
     void fuzzyAndTurkishInsensitiveSearch() throws Exception {
-        index.upsert(doc("PRD-2", 0, "Kablosuz Kulaklık", "249.90"));
-        index.upsert(doc("PRD-3", 0, "Şık Deri Çanta", "89.00"));
-        client.indices().refresh(r -> r.index("products"));
+        elasticsearchProductIndex.upsert(doc("PRD-2", 0, "Kablosuz Kulaklık", "249.90"));
+        elasticsearchProductIndex.upsert(doc("PRD-3", 0, "Şık Deri Çanta", "89.00"));
+        elasticsearchClient.indices().refresh(r -> r.index("products"));
 
-        assertThat(names(search.search(criteria("kulaklik")))).contains("Kablosuz Kulaklık");   // ı -> i folding
-        assertThat(names(search.search(criteria("kulaklık")))).contains("Kablosuz Kulaklık");
-        assertThat(names(search.search(criteria("kablsuz")))).contains("Kablosuz Kulaklık");     // typo
-        assertThat(names(search.search(criteria("canta")))).contains("Şık Deri Çanta");         // ç -> c
-        assertThat(search.suggest("kab", 5)).extracting("name").contains("Kablosuz Kulaklık");
+        assertThat(names(productSearchService.search(criteria("kulaklik"))))
+                .contains("Kablosuz Kulaklık");   // ı -> i folding
+        assertThat(names(productSearchService.search(criteria("kulaklık")))).contains("Kablosuz Kulaklık");
+        assertThat(names(productSearchService.search(criteria("kablsuz")))).contains("Kablosuz Kulaklık");     // typo
+        assertThat(names(productSearchService.search(criteria("canta")))).contains("Şık Deri Çanta");         // ç -> c
+        assertThat(productSearchService.suggest("kab", 5)).extracting("name").contains("Kablosuz Kulaklık");
     }
 
     private static ProductSearchCriteria criteria(String text) {

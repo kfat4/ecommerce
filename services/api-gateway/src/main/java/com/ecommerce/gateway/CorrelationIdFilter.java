@@ -22,14 +22,14 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
     private static final Pattern SAFE = Pattern.compile("[A-Za-z0-9._-]{1,64}");
 
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain gatewayFilterChain) {
         String incoming = exchange.getRequest().getHeaders().getFirst(HEADER);
         String correlationId = incoming != null && SAFE.matcher(incoming).matches() ? incoming : UUID.randomUUID().toString();
         ServerHttpRequest request = exchange.getRequest().mutate()
                 .headers(h -> h.set(HEADER, correlationId))
                 .build();
         exchange.getResponse().getHeaders().set(HEADER, correlationId);
-        return chain.filter(exchange.mutate().request(request).build());
+        return gatewayFilterChain.filter(exchange.mutate().request(request).build());
     }
 
     @Override

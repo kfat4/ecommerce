@@ -21,31 +21,32 @@ public class IndexBootstrap implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(IndexBootstrap.class);
 
-    private final ElasticsearchClient client;
-    private final SearchIndexProperties properties;
+    private final ElasticsearchClient elasticsearchClient;
+    private final SearchIndexProperties searchIndexProperties;
 
-    public IndexBootstrap(ElasticsearchClient client, SearchIndexProperties properties) {
-        this.client = client;
-        this.properties = properties;
+    public IndexBootstrap(ElasticsearchClient elasticsearchClient, SearchIndexProperties searchIndexProperties) {
+        this.elasticsearchClient = elasticsearchClient;
+        this.searchIndexProperties = searchIndexProperties;
     }
 
     @Override
     public void run(ApplicationArguments args) throws IOException {
-        if (client.indices().existsAlias(a -> a.name(properties.alias())).value()) {
-            log.info("Search alias '{}' already exists", properties.alias());
+        if (elasticsearchClient.indices().existsAlias(a -> a.name(searchIndexProperties.alias())).value()) {
+            log.info("Search alias '{}' already exists", searchIndexProperties.alias());
             return;
         }
-        try (InputStream definition = new ClassPathResource(properties.definition()).getInputStream()) {
-            client.indices().create(c -> c
-                    .index(properties.indexName())
+        try (InputStream definition = new ClassPathResource(searchIndexProperties.definition()).getInputStream()) {
+            elasticsearchClient.indices().create(c -> c
+                    .index(searchIndexProperties.indexName())
                     .withJson(definition)
-                    .aliases(properties.alias(), a -> a.isWriteIndex(true)));
-            log.info("Created index '{}' with alias '{}'", properties.indexName(), properties.alias());
+                    .aliases(searchIndexProperties.alias(), a -> a.isWriteIndex(true)));
+            log.info("Created index '{}' with alias '{}'", searchIndexProperties.indexName(),
+                    searchIndexProperties.alias());
         } catch (ElasticsearchException e) {
             if (!"resource_already_exists_exception".equals(e.error().type())) {
                 throw e;
             }
-            log.info("Index '{}' was created concurrently by another replica", properties.indexName());
+            log.info("Index '{}' was created concurrently by another replica", searchIndexProperties.indexName());
         }
     }
 }

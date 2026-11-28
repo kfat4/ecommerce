@@ -19,11 +19,11 @@ public class DemoUsersInitializer implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DemoUsersInitializer.class);
 
     private final AuthService authService;
-    private final UserAccountRepository users;
+    private final UserAccountRepository userAccountRepository;
 
-    public DemoUsersInitializer(AuthService authService, UserAccountRepository users) {
+    public DemoUsersInitializer(AuthService authService, UserAccountRepository userAccountRepository) {
         this.authService = authService;
-        this.users = users;
+        this.userAccountRepository = userAccountRepository;
     }
 
     @Override
@@ -33,7 +33,7 @@ public class DemoUsersInitializer implements ApplicationRunner {
     }
 
     private void create(String email, String password, String name, List<String> roles) {
-        if (users.existsByEmailIgnoreCase(email)) {
+        if (userAccountRepository.existsByEmailIgnoreCase(email)) {
             return;
         }
         try {

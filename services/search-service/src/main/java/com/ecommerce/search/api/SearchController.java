@@ -29,10 +29,10 @@ import java.util.List;
 @RequestMapping("/api/v1/search/products")
 public class SearchController {
 
-    private final ProductSearchService searchService;
+    private final ProductSearchService productSearchService;
 
-    public SearchController(ProductSearchService searchService) {
-        this.searchService = searchService;
+    public SearchController(ProductSearchService productSearchService) {
+        this.productSearchService = productSearchService;
     }
 
     @GetMapping
@@ -47,11 +47,11 @@ public class SearchController {
         // The index is eventually consistent anyway; a short shared cache costs nothing in correctness.
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(Duration.ofSeconds(10)).cachePublic())
-                .body(searchService.search(criteria));
+                .body(productSearchService.search(criteria));
     }
 
     @GetMapping("/suggest")
     List<Suggestion> suggest(@RequestParam("q") String prefix, @RequestParam(defaultValue = "5") int size) {
-        return searchService.suggest(prefix, size);
+        return productSearchService.suggest(prefix, size);
     }
 }

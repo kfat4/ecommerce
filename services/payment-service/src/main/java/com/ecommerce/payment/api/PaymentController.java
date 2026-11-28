@@ -18,15 +18,15 @@ import java.util.UUID;
 @RequestMapping("/api/v1/payments")
 public class PaymentController {
 
-    private final PaymentRepository payments;
+    private final PaymentRepository paymentRepository;
 
-    public PaymentController(PaymentRepository payments) {
-        this.payments = payments;
+    public PaymentController(PaymentRepository paymentRepository) {
+        this.paymentRepository = paymentRepository;
     }
 
     @GetMapping("/order/{orderId}")
     PaymentResponse byOrder(@PathVariable UUID orderId) {
-        var payment = payments.findByOrderId(orderId)
+        var payment = paymentRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment for order", orderId));
         if (!CurrentUser.isAdmin() && !payment.getCustomerId().equals(CurrentUser.id())) {
             throw new AccessDeniedException("Not your payment");

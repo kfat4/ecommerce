@@ -27,10 +27,10 @@ public class ProductQueryFactory {
     public static final String CATEGORY_FACET = "categories";
     public static final String PRICE_FACET = "price_ranges";
 
-    private final SearchIndexProperties properties;
+    private final SearchIndexProperties searchIndexProperties;
 
-    public ProductQueryFactory(SearchIndexProperties properties) {
-        this.properties = properties;
+    public ProductQueryFactory(SearchIndexProperties searchIndexProperties) {
+        this.searchIndexProperties = searchIndexProperties;
     }
 
     public SearchRequest search(ProductSearchCriteria criteria) {
@@ -40,7 +40,7 @@ public class ProductQueryFactory {
                             .formatted(ProductSearchCriteria.MAX_RESULT_WINDOW));
         }
         return SearchRequest.of(s -> s
-                .index(properties.alias())
+                .index(searchIndexProperties.alias())
                 .query(buildQuery(criteria))
                 .from(criteria.from())
                 .size(criteria.size())
@@ -62,7 +62,7 @@ public class ProductQueryFactory {
     /** Autocomplete over the search_as_you_type sub-fields (edge n-grams + shingles). */
     public SearchRequest suggest(String prefix, int size) {
         return SearchRequest.of(s -> s
-                .index(properties.alias())
+                .index(searchIndexProperties.alias())
                 .size(Math.clamp(size, 1, 10))
                 .source(src -> src.filter(f -> f.includes("id", "name")))
                 .query(q -> q.bool(b -> b
