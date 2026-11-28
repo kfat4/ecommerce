@@ -121,7 +121,7 @@ grep -rn "@KafkaListener" services --include='*.java' | grep -v /test/
 ```
 
 ```bash
-grep -rn "outbox.publish(" services --include='*.java' | grep -v /test/
+grep -rn "utboxPublisher\.publish(" services --include='*.java' | grep -v /test/
 ```
 
 ```bash
