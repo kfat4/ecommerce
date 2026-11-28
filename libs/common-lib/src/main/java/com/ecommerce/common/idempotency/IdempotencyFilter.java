@@ -49,16 +49,16 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     private static final Set<String> METHODS = Set.of("POST", "PUT", "PATCH");
     private static final Pattern VALID_KEY = Pattern.compile("[A-Za-z0-9_-]{8,100}");
 
-    private final IdempotencyStore store;
-    private final IdempotencyProperties properties;
+    private final IdempotencyStore idempotencyStore;
+    private final IdempotencyProperties idempotencyProperties;
     private final String keyPrefix;
-    private final AntPathMatcher matcher = new AntPathMatcher();
+    private final AntPathMatcher antPathMatcher = new AntPathMatcher();
     private final MeterRegistry meterRegistry;
 
-    public IdempotencyFilter(IdempotencyStore store, IdempotencyProperties properties, String serviceName,
-                             MeterRegistry meterRegistry) {
-        this.store = store;
-        this.properties = properties;
+    public IdempotencyFilter(IdempotencyStore idempotencyStore, IdempotencyProperties idempotencyProperties,
+                             String serviceName, MeterRegistry meterRegistry) {
+        this.idempotencyStore = idempotencyStore;
+        this.idempotencyProperties = idempotencyProperties;
         this.keyPrefix = "idempotency:" + serviceName + ":";
         this.meterRegistry = meterRegistry;
     }
@@ -66,11 +66,12 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !METHODS.contains(request.getMethod())
-                || properties.paths().stream().noneMatch(p -> matcher.match(p, request.getRequestURI()));
+                || idempotencyProperties.paths().stream()
+                        .noneMatch(p -> antPathMatcher.match(p, request.getRequestURI()));
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         String clientKey = request.getHeader(HEADER);
         if (clientKey == null || !VALID_KEY.matcher(clientKey).matches()) {
@@ -84,12 +85,13 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         String requestHash = hash(request.getMethod(), request.getRequestURI(), cachedRequest.body());
         String key = keyPrefix + principal() + ":" + clientKey;
 
-        Optional<IdempotencyRecord> existing = store.find(key);
+        Optional<IdempotencyRecord> existing = idempotencyStore.find(key);
         if (existing.isPresent()) {
             handleExisting(existing.get(), requestHash, response);
             return;
         }
-        if (!store.tryAcquire(key, IdempotencyRecord.inProgress(requestHash), properties.lockTtl())) {
+        if (!idempotencyStore.tryAcquire(key, IdempotencyRecord.inProgress(requestHash),
+                idempotencyProperties.lockTtl())) {
             // Lost the race against a concurrent duplicate.
             count(Outcome.IN_PROGRESS);
             writeProblem(response, HttpStatus.CONFLICT, "A request with this Idempotency-Key is already in progress.");
@@ -100,17 +102,17 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         var wrappedResponse = new ContentCachingResponseWrapper(response);
         boolean stored = false;
         try {
-            chain.doFilter(cachedRequest, wrappedResponse);
+            filterChain.doFilter(cachedRequest, wrappedResponse);
             int status = wrappedResponse.getStatus();
             if (status < 500) {
                 String body = new String(wrappedResponse.getContentAsByteArray(), StandardCharsets.UTF_8);
-                store.complete(key, new IdempotencyRecord(State.COMPLETED, requestHash, status,
-                        wrappedResponse.getContentType(), body), properties.ttl());
+                idempotencyStore.complete(key, new IdempotencyRecord(State.COMPLETED, requestHash, status,
+                        wrappedResponse.getContentType(), body), idempotencyProperties.ttl());
                 stored = true;
             }
         } finally {
             if (!stored) {
-                store.release(key);
+                idempotencyStore.release(key);
             }
             wrappedResponse.copyBodyToResponse();
         }

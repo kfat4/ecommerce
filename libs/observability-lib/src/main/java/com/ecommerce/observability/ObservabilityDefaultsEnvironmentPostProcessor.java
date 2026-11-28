@@ -29,8 +29,9 @@ public class ObservabilityDefaultsEnvironmentPostProcessor implements Environmen
     private static final String DEFAULT_PROPERTIES = "defaultProperties";
 
     @Override
-    public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        MutablePropertySources sources = environment.getPropertySources();
+    public void postProcessEnvironment(ConfigurableEnvironment configurableEnvironment,
+                                       SpringApplication springApplication) {
+        MutablePropertySources sources = configurableEnvironment.getPropertySources();
         if (sources.contains(SOURCE_NAME)) {
             return;
         }

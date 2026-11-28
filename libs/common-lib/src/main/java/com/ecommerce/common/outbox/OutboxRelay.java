@@ -54,16 +54,17 @@ public class OutboxRelay {
     private final JdbcTemplate jdbcTemplate;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final TransactionTemplate transactionTemplate;
-    private final OutboxProperties properties;
-    private final OutboxMetrics metrics;
+    private final OutboxProperties outboxProperties;
+    private final OutboxMetrics outboxMetrics;
 
     public OutboxRelay(JdbcTemplate jdbcTemplate, KafkaTemplate<String, String> kafkaTemplate,
-                       TransactionTemplate transactionTemplate, OutboxProperties properties, OutboxMetrics metrics) {
+                       TransactionTemplate transactionTemplate, OutboxProperties outboxProperties,
+                       OutboxMetrics outboxMetrics) {
         this.jdbcTemplate = jdbcTemplate;
         this.kafkaTemplate = kafkaTemplate;
         this.transactionTemplate = transactionTemplate;
-        this.properties = properties;
-        this.metrics = metrics;
+        this.outboxProperties = outboxProperties;
+        this.outboxMetrics = outboxMetrics;
     }
 
     @Scheduled(fixedDelayString = "${ecommerce.outbox.poll-interval-ms:500}")
@@ -71,12 +72,13 @@ public class OutboxRelay {
         Integer processed;
         do {
             processed = transactionTemplate.execute(status -> relayBatch());
-        } while (processed != null && processed == properties.batchSize());
+        } while (processed != null && processed == outboxProperties.batchSize());
     }
 
     @Scheduled(cron = "${ecommerce.outbox.cleanup-cron:0 0 * * * *}")
     public void cleanup() {
-        int deleted = jdbcTemplate.update(CLEANUP_SQL, Timestamp.from(Instant.now().minus(properties.retention())));
+        int deleted = jdbcTemplate.update(CLEANUP_SQL,
+                Timestamp.from(Instant.now().minus(outboxProperties.retention())));
         if (deleted > 0) {
             log.info("Outbox cleanup removed {} published messages", deleted);
         }
@@ -87,7 +89,7 @@ public class OutboxRelay {
     public void refreshBacklogMetrics() {
         jdbcTemplate.query(BACKLOG_SQL, rs -> {
             Timestamp oldest = rs.getTimestamp("oldest");
-            metrics.backlog(rs.getLong("pending"), oldest == null ? null : oldest.toInstant());
+            outboxMetrics.backlog(rs.getLong("pending"), oldest == null ? null : oldest.toInstant());
         });
     }
 
@@ -98,7 +100,7 @@ public class OutboxRelay {
                 rs.getString("topic"),
                 rs.getString("message_type"),
                 rs.getString("payload"),
-                rs.getString("correlation_id")), properties.batchSize());
+                rs.getString("correlation_id")), outboxProperties.batchSize());
         if (rows.isEmpty()) {
             return 0;
         }
@@ -113,16 +115,16 @@ public class OutboxRelay {
         for (int i = 0; i < rows.size(); i++) {
             OutboxRow row = rows.get(i);
             try {
-                futures.get(i).get(properties.sendTimeout().toMillis(), TimeUnit.MILLISECONDS);
+                futures.get(i).get(outboxProperties.sendTimeout().toMillis(), TimeUnit.MILLISECONDS);
                 jdbcTemplate.update(MARK_PUBLISHED_SQL, now, row.id());
-                metrics.published(row.topic());
+                outboxMetrics.published(row.topic());
             } catch (Exception e) {
                 if (e instanceof InterruptedException) {
                     Thread.currentThread().interrupt();
                 }
                 log.warn("Outbox publish failed id={} topic={} : {}", row.id(), row.topic(), e.getMessage());
                 jdbcTemplate.update(MARK_FAILED_SQL, truncate(e.getMessage()), row.id());
-                metrics.failed(row.topic());
+                outboxMetrics.failed(row.topic());
             }
         }
         return rows.size();

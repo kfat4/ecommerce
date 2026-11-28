@@ -40,7 +40,7 @@ class CachedBodyRequest extends HttpServletRequestWrapper {
             }
 
             @Override
-            public void setReadListener(ReadListener listener) {
+            public void setReadListener(ReadListener readListener) {
                 throw new UnsupportedOperationException();
             }
 

@@ -38,20 +38,20 @@ import java.nio.charset.StandardCharsets;
 @EnableMethodSecurity
 public class ResourceServerSecurityAutoConfiguration {
 
-    public static SecretKey secretKey(JwtProperties properties) {
-        if (properties.secret() == null || properties.secret().getBytes(StandardCharsets.UTF_8).length < 32) {
+    public static SecretKey secretKey(JwtProperties jwtProperties) {
+        if (jwtProperties.secret() == null || jwtProperties.secret().getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalStateException("ecommerce.security.jwt.secret must be at least 32 bytes for HS256");
         }
-        return new SecretKeySpec(properties.secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        return new SecretKeySpec(jwtProperties.secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
 
     @Bean
     @ConditionalOnMissingBean
-    JwtDecoder jwtDecoder(JwtProperties properties) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(properties))
+    JwtDecoder jwtDecoder(JwtProperties jwtProperties) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(jwtProperties))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.issuer()));
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(jwtProperties.issuer()));
         return decoder;
     }
 
@@ -68,10 +68,11 @@ public class ResourceServerSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(SecurityFilterChain.class)
-    SecurityFilterChain resourceServerFilterChain(HttpSecurity http, JwtProperties properties,
-                                                  JwtAuthenticationConverter converter) throws Exception {
-        String[] publicPaths = properties.publicPaths().toArray(String[]::new);
-        http.csrf(csrf -> csrf.disable())
+    SecurityFilterChain resourceServerFilterChain(HttpSecurity httpSecurity, JwtProperties jwtProperties,
+                                                  JwtAuthenticationConverter jwtAuthenticationConverter)
+            throws Exception {
+        String[] publicPaths = jwtProperties.publicPaths().toArray(String[]::new);
+        httpSecurity.csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
@@ -81,7 +82,8 @@ public class ResourceServerSecurityAutoConfiguration {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(publicPaths).permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)));
-        return http.build();
+                .oauth2ResourceServer(oauth -> oauth.jwt(
+                        jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
+        return httpSecurity.build();
     }
 }

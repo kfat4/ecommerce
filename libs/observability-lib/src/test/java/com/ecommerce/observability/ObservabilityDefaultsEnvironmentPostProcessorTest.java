@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ObservabilityDefaultsEnvironmentPostProcessorTest {
 
-    private final ObservabilityDefaultsEnvironmentPostProcessor processor =
+    private final ObservabilityDefaultsEnvironmentPostProcessor observabilityDefaultsEnvironmentPostProcessor =
             new ObservabilityDefaultsEnvironmentPostProcessor();
 
     @Test
@@ -19,7 +19,7 @@ class ObservabilityDefaultsEnvironmentPostProcessorTest {
         var environment = new StandardEnvironment();
         environment.getPropertySources().addLast(new MapPropertySource("defaultProperties", Map.of()));
 
-        processor.postProcessEnvironment(environment, new SpringApplication());
+        observabilityDefaultsEnvironmentPostProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty("management.otlp.metrics.export.enabled")).isEqualTo("false");
         assertThat(environment.getProperty("management.opentelemetry.tracing.export.otlp.endpoint"))
@@ -35,7 +35,7 @@ class ObservabilityDefaultsEnvironmentPostProcessorTest {
         environment.getPropertySources().addLast(new MapPropertySource("application.yml",
                 Map.of("management.endpoints.web.exposure.include", "health,gateway")));
 
-        processor.postProcessEnvironment(environment, new SpringApplication());
+        observabilityDefaultsEnvironmentPostProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty("management.endpoints.web.exposure.include")).isEqualTo("health,gateway");
     }
@@ -46,7 +46,7 @@ class ObservabilityDefaultsEnvironmentPostProcessorTest {
         environment.getPropertySources().addFirst(new MapPropertySource("env",
                 Map.of("OTLP_ENDPOINT", "http://otel-collector:4318")));
 
-        processor.postProcessEnvironment(environment, new SpringApplication());
+        observabilityDefaultsEnvironmentPostProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty("management.opentelemetry.logging.export.otlp.endpoint"))
                 .isEqualTo("http://otel-collector:4318/v1/logs");

@@ -33,10 +33,11 @@ public class OutboxAutoConfiguration {
 
     @Bean
     OutboxRelay outboxRelay(JdbcTemplate jdbcTemplate, KafkaTemplate<String, String> kafkaTemplate,
-                            PlatformTransactionManager transactionManager, OutboxProperties properties,
+                            PlatformTransactionManager platformTransactionManager, OutboxProperties outboxProperties,
                             ObjectProvider<MeterRegistry> meterRegistry) {
         var metrics = new OutboxMetrics(meterRegistry.getIfAvailable(SimpleMeterRegistry::new), "postgres");
-        return new OutboxRelay(jdbcTemplate, kafkaTemplate, new TransactionTemplate(transactionManager), properties,
+        return new OutboxRelay(jdbcTemplate, kafkaTemplate, new TransactionTemplate(platformTransactionManager),
+                outboxProperties,
                 metrics);
     }
 }

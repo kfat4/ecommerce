@@ -20,23 +20,23 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class OutboxMetrics {
 
-    private final MeterRegistry registry;
+    private final MeterRegistry meterRegistry;
     private final String store;
     private final AtomicLong pending = new AtomicLong();
     private final AtomicLong oldestAgeSeconds = new AtomicLong();
 
-    public OutboxMetrics(MeterRegistry registry, String store) {
-        this.registry = registry;
+    public OutboxMetrics(MeterRegistry meterRegistry, String store) {
+        this.meterRegistry = meterRegistry;
         this.store = store;
         Gauge.builder("ecommerce.outbox.pending", pending, AtomicLong::get)
                 .description("Outbox messages not yet published to Kafka")
                 .tag("store", store)
-                .register(registry);
+                .register(meterRegistry);
         Gauge.builder("ecommerce.outbox.oldest.age", oldestAgeSeconds, AtomicLong::get)
                 .description("Age of the oldest unpublished outbox message")
                 .baseUnit("seconds")
                 .tag("store", store)
-                .register(registry);
+                .register(meterRegistry);
     }
 
     public void published(String topic) {
@@ -57,6 +57,6 @@ public final class OutboxMetrics {
     private Counter counter(String name, String description, String topic) {
         // Micrometer caches meters by name+tags, so builder.register() is cheap after the first call.
         return Counter.builder(name).description(description).tag("store", store).tag("topic", topic)
-                .register(registry);
+                .register(meterRegistry);
     }
 }
