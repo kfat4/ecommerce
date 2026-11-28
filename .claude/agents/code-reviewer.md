@@ -6,6 +6,7 @@ model: opus
 color: blue
 memory: project
 skills:
+  - code-context
   - andrej-karpathy-skills:karpathy-guidelines
 ---
 

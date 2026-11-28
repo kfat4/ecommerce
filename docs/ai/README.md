@@ -42,12 +42,18 @@ skill'leri `eklenti:skill` biçiminde yazılır.
 | Ajan | Önceden yüklenen skill'ler | Neden |
 |---|---|---|
 | `java-backend-developer` | `superpowers:test-driven-development`, `superpowers:verification-before-completion`, `andrej-karpathy-skills:karpathy-guidelines` | Önce kırmızı test, kanıtsız "bitti" yok, en az kod ve cerrahi değişiklik |
-| `test-engineer` | `superpowers:test-driven-development` | Hatayı önce başarısız testle yeniden üretmek; ajan dosyası, var olan kodu silme kuralını bu ajan için kapatır |
-| `code-reviewer` | `andrej-karpathy-skills:karpathy-guidelines` | "Her değişen satır göreve bağlanmalı" ölçütü, inceleme listesinin 6. maddesiyle aynı |
-| `solution-architect` | `write-adr` (proje skill'i) | Karar her zaman ADR biçiminde yazılır |
+| `test-engineer` | `superpowers:test-driven-development`, `code-context` | Hatayı önce başarısız testle yeniden üretmek; ajan dosyası, var olan kodu silme kuralını bu ajan için kapatır |
+| `code-reviewer` | `andrej-karpathy-skills:karpathy-guidelines`, `code-context` | "Her değişen satır göreve bağlanmalı" ölçütü, inceleme listesinin 6. maddesiyle aynı |
+| `solution-architect` | `write-adr`, `code-context` (proje skill'leri) | Karar her zaman ADR biçiminde yazılır |
 | `platform-engineer` | `superpowers:verification-before-completion` | `docker compose config -q`, `helm lint` çıktısı görülmeden "çalışıyor" denmez |
-| `sre-observability` | `superpowers:systematic-debugging` | Olay analizinde önce kök neden, sonra düzeltme |
-| `security-reviewer` | – | Kendi kontrol listesi yeterli; uyan bir skill yok |
+| `sre-observability` | `superpowers:systematic-debugging`, `code-context` | Olay analizinde önce kök neden, sonra düzeltme |
+| `security-reviewer` | `code-context` | Bir değişikliğin hangi servislere ve dış çağrılara dokunduğunu hızlı görmek |
+
+`code-context` (proje skill'i), servisler arası soruları [akış kataloğuna](../architecture/04-akis-katalogu.md),
+servis içi Java yapısı sorularını [graphify](graphify.md) grafiğine yönlendirir ve sonucu kodda doğrulatır.
+Kod okuyan ajanlara önceden yüklenir. `java-backend-developer` zaten üç skill taşıdığı için ona yüklenmedi;
+ajan dosyası, etki analizinde skill'i kendisi çağırmasını söyler (ajanda `Skill` aracı var). `platform-engineer`
+uygulama kodu okumadığı için dışarıda kaldı.
 
 Bilerek **seçilmeyenler**: `requesting-code-review` (inceleme isteyen taraf için yazılmış, alt ajan
 başlatır), `brainstorming` (kullanıcıyla adım adım konuşur ve kendi spec/plan akışını başlatır; alt ajan
@@ -86,6 +92,7 @@ Tasarım ilkeleri (kendi ajanlarını yazarken de geçerli):
 | `/remember <bilgi>` | Ortak hafızaya kalıcı not | Sen ya da Claude |
 | `/handoff` | Oturum devir notu | Yalnızca sen |
 | `/map-architecture [yol]` | Tanımadığın bir kod tabanının haritasını çıkarır | Sen ya da Claude |
+| `/code-context` | Bağlantıları önce akış kataloğundan ve graphify'dan bulur, sonra kodda doğrular | Sen ya da Claude (ajanlara önceden yüklü) |
 
 "Yalnızca sen" olanlar yan etkili ya da pahalıdır (`disable-model-invocation: true`); Claude kendi kararıyla
 başlatamaz.

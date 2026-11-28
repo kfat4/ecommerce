@@ -6,6 +6,7 @@ model: sonnet
 color: cyan
 memory: project
 skills:
+  - code-context
   - superpowers:systematic-debugging
 ---
 

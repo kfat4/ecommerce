@@ -6,6 +6,7 @@ model: sonnet
 color: yellow
 memory: project
 skills:
+  - code-context
   - superpowers:test-driven-development
 ---
 
