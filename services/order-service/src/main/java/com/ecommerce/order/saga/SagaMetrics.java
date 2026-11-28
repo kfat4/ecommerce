@@ -25,10 +25,10 @@ import java.time.Instant;
 @Component
 public class SagaMetrics {
 
-    private final MeterRegistry registry;
+    private final MeterRegistry meterRegistry;
 
-    public SagaMetrics(MeterRegistry registry) {
-        this.registry = registry;
+    public SagaMetrics(MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
     }
 
     void started() {
@@ -38,12 +38,12 @@ public class SagaMetrics {
     void finished(String outcome, Instant orderCreatedAt) {
         TransactionalMetrics.afterCommit(() -> {
             Counter.builder("ecommerce.saga.finished").description("Order sagas that reached a final state")
-                    .tag("outcome", outcome).register(registry).increment();
+                    .tag("outcome", outcome).register(meterRegistry).increment();
             Timer.builder("ecommerce.saga.duration").description("Time from order placement to the final state")
                     .tag("outcome", outcome)
                     .publishPercentileHistogram()
                     .maximumExpectedValue(Duration.ofMinutes(5))
-                    .register(registry)
+                    .register(meterRegistry)
                     .record(Duration.between(orderCreatedAt, Instant.now()));
         });
     }
@@ -51,13 +51,13 @@ public class SagaMetrics {
     void compensation(String trigger) {
         TransactionalMetrics.afterCommit(() -> Counter.builder("ecommerce.saga.compensations")
                 .description("Sagas that had to undo completed steps")
-                .tag("trigger", trigger).register(registry).increment());
+                .tag("trigger", trigger).register(meterRegistry).increment());
     }
 
     void timeout(SagaStep step) {
         TransactionalMetrics.afterCommit(() -> Counter.builder("ecommerce.saga.timeouts")
                 .description("Saga steps that did not answer in time")
-                .tag("step", step.name().toLowerCase()).register(registry).increment());
+                .tag("step", step.name().toLowerCase()).register(meterRegistry).increment());
     }
 
     void stuck() {
@@ -70,6 +70,6 @@ public class SagaMetrics {
 
     private void increment(String name, String description) {
         TransactionalMetrics.afterCommit(() ->
-                Counter.builder(name).description(description).register(registry).increment());
+                Counter.builder(name).description(description).register(meterRegistry).increment());
     }
 }

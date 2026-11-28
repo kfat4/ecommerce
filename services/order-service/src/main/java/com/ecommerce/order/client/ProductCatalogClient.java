@@ -28,17 +28,17 @@ public class ProductCatalogClient {
 
     static final String NAME = "productService";
 
-    private final ProductCatalogApi api;
+    private final ProductCatalogApi productCatalogApi;
 
-    public ProductCatalogClient(ProductCatalogApi api) {
-        this.api = api;
+    public ProductCatalogClient(ProductCatalogApi productCatalogApi) {
+        this.productCatalogApi = productCatalogApi;
     }
 
     @Retry(name = NAME)
     @CircuitBreaker(name = NAME, fallbackMethod = "unavailable")
     @Bulkhead(name = NAME)
     public List<ProductSnapshot> findByIds(List<String> ids) {
-        return api.findByIds(ids);
+        return productCatalogApi.findByIds(ids);
     }
 
     @SuppressWarnings("unused")

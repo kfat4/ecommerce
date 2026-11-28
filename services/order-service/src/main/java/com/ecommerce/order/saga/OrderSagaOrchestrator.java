@@ -50,26 +50,27 @@ public class OrderSagaOrchestrator {
     private static final Logger log = LoggerFactory.getLogger(OrderSagaOrchestrator.class);
     private static final String AGGREGATE = "Order";
 
-    private final OrderRepository orders;
-    private final OrderSagaRepository sagas;
-    private final OutboxPublisher outbox;
-    private final SagaProperties properties;
-    private final SagaMetrics metrics;
+    private final OrderRepository orderRepository;
+    private final OrderSagaRepository orderSagaRepository;
+    private final OutboxPublisher outboxPublisher;
+    private final SagaProperties sagaProperties;
+    private final SagaMetrics sagaMetrics;
 
-    public OrderSagaOrchestrator(OrderRepository orders, OrderSagaRepository sagas, OutboxPublisher outbox,
-                                 SagaProperties properties, SagaMetrics metrics) {
-        this.orders = orders;
-        this.sagas = sagas;
-        this.outbox = outbox;
-        this.properties = properties;
-        this.metrics = metrics;
+    public OrderSagaOrchestrator(OrderRepository orderRepository, OrderSagaRepository orderSagaRepository,
+                                 OutboxPublisher outboxPublisher, SagaProperties sagaProperties,
+                                 SagaMetrics sagaMetrics) {
+        this.orderRepository = orderRepository;
+        this.orderSagaRepository = orderSagaRepository;
+        this.outboxPublisher = outboxPublisher;
+        this.sagaProperties = sagaProperties;
+        this.sagaMetrics = sagaMetrics;
     }
 
     /** Step 0: called in the same transaction that inserts the order. */
     public void start(Order order) {
-        sagas.save(new OrderSaga(order.getId(), properties.stepTimeout()));
+        orderSagaRepository.save(new OrderSaga(order.getId(), sagaProperties.stepTimeout()));
         send(Topics.INVENTORY_COMMANDS, order.getId(), reserveCommand(order));
-        metrics.started();
+        sagaMetrics.started();
         log.info("Saga started for order={}", order.getId());
     }
 
@@ -92,7 +93,7 @@ public class OrderSagaOrchestrator {
         }
         Order order = order(event.orderId());
         order.markAwaitingPayment();
-        saga.advanceTo(SagaStep.PROCESS_PAYMENT, properties.stepTimeout());
+        saga.advanceTo(SagaStep.PROCESS_PAYMENT, sagaProperties.stepTimeout());
         send(Topics.PAYMENT_COMMANDS, order.getId(), paymentCommand(order));
     }
 
@@ -107,7 +108,7 @@ public class OrderSagaOrchestrator {
         saga.abort(); // nothing to compensate: the failing step was the first one
         send(Topics.ORDER_EVENTS, order.getId(),
                 new OrderCancelledEvent(order.getId(), order.getCustomerId(), event.reason()));
-        metrics.finished("cancelled", order.getCreatedAt());
+        sagaMetrics.finished("cancelled", order.getCreatedAt());
     }
 
     private void onPaymentCompleted(PaymentCompletedEvent event) {
@@ -116,7 +117,7 @@ public class OrderSagaOrchestrator {
             // e.g. payment succeeded after we already gave up – would require a refund flow (see ADR-0002).
             log.error("Late PaymentCompleted for order={} in saga state {}/{} – manual refund required",
                     event.orderId(), saga.getStep(), saga.getStatus());
-            metrics.latePayment();
+            sagaMetrics.latePayment();
             return;
         }
         Order order = order(event.orderId());
@@ -124,7 +125,7 @@ public class OrderSagaOrchestrator {
         saga.complete();
         send(Topics.ORDER_EVENTS, order.getId(), new OrderConfirmedEvent(order.getId(), order.getCustomerId(),
                 order.getTotalAmount(), order.getCurrency()));
-        metrics.finished("confirmed", order.getCreatedAt());
+        sagaMetrics.finished("confirmed", order.getCreatedAt());
         log.info("Saga completed, order={} CONFIRMED", order.getId());
     }
 
@@ -147,14 +148,14 @@ public class OrderSagaOrchestrator {
         saga.abort();
         send(Topics.ORDER_EVENTS, order.getId(),
                 new OrderCancelledEvent(order.getId(), order.getCustomerId(), order.getFailureReason()));
-        metrics.finished("cancelled", order.getCreatedAt());
+        sagaMetrics.finished("cancelled", order.getCreatedAt());
         log.info("Compensation finished, order={} CANCELLED", order.getId());
     }
 
     /** Called by {@link SagaTimeoutScheduler} for sagas whose current step did not answer in time. */
     public void onTimeout(OrderSaga saga) {
         Order order = order(saga.getOrderId());
-        metrics.timeout(saga.getStep());
+        sagaMetrics.timeout(saga.getStep());
         switch (saga.getStep()) {
             // No answer from inventory: compensating is always safe because release is idempotent
             // and inventory remembers released orders (a late reserve command is then rejected).
@@ -162,20 +163,20 @@ public class OrderSagaOrchestrator {
             // No answer from payment: we must NOT assume failure (the customer may have been charged).
             // ProcessPayment is idempotent (orderId is the key), so asking again is safe.
             case PROCESS_PAYMENT -> {
-                if (saga.getAttempts() >= properties.maxPaymentRetries()) {
+                if (saga.getAttempts() >= sagaProperties.maxPaymentRetries()) {
                     saga.markStuck();
-                    metrics.stuck();
+                    sagaMetrics.stuck();
                     log.error("Saga STUCK: no payment answer for order={} after {} retries", order.getId(),
                             saga.getAttempts());
                 } else {
-                    saga.retry(properties.stepTimeout());
+                    saga.retry(sagaProperties.stepTimeout());
                     log.warn("Payment timeout, re-sending ProcessPayment order={} attempt={}", order.getId(),
                             saga.getAttempts());
                     send(Topics.PAYMENT_COMMANDS, order.getId(), paymentCommand(order));
                 }
             }
             case RELEASE_INVENTORY -> {
-                saga.retry(properties.stepTimeout());
+                saga.retry(sagaProperties.stepTimeout());
                 send(Topics.INVENTORY_COMMANDS, order.getId(),
                         new ReleaseInventoryCommand(order.getId(), order.getFailureReason()));
             }
@@ -185,9 +186,9 @@ public class OrderSagaOrchestrator {
 
     /** @param trigger low-cardinality metric tag; {@code reason} is free text and stays in logs and events */
     private void compensate(Order order, OrderSaga saga, String reason, String trigger) {
-        metrics.compensation(trigger);
+        sagaMetrics.compensation(trigger);
         order.cancel(reason);
-        saga.compensateWith(SagaStep.RELEASE_INVENTORY, properties.stepTimeout());
+        saga.compensateWith(SagaStep.RELEASE_INVENTORY, sagaProperties.stepTimeout());
         send(Topics.INVENTORY_COMMANDS, order.getId(), new ReleaseInventoryCommand(order.getId(), reason));
         log.info("Compensating order={} reason={}", order.getId(), reason);
     }
@@ -204,15 +205,16 @@ public class OrderSagaOrchestrator {
     }
 
     private void send(String topic, UUID orderId, Object message) {
-        outbox.publish(topic, AGGREGATE, orderId.toString(), message);
+        outboxPublisher.publish(topic, AGGREGATE, orderId.toString(), message);
     }
 
     private OrderSaga saga(UUID orderId) {
-        return sagas.findById(orderId).orElseThrow(() -> new IllegalStateException("No saga for order " + orderId));
+        return orderSagaRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalStateException("No saga for order " + orderId));
     }
 
     private Order order(UUID orderId) {
-        return orders.findById(orderId).orElseThrow(() -> new IllegalStateException("No order " + orderId));
+        return orderRepository.findById(orderId).orElseThrow(() -> new IllegalStateException("No order " + orderId));
     }
 
     private static void ignore(SagaMessage message, OrderSaga saga) {

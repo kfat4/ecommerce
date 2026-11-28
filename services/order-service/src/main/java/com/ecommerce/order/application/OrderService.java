@@ -28,17 +28,17 @@ import java.util.stream.Collectors;
 @Service
 public class OrderService {
 
-    private final OrderRepository orders;
-    private final ProductCatalogClient catalog;
-    private final OrderSagaOrchestrator saga;
-    private final TransactionTemplate transaction;
+    private final OrderRepository orderRepository;
+    private final ProductCatalogClient productCatalogClient;
+    private final OrderSagaOrchestrator orderSagaOrchestrator;
+    private final TransactionTemplate transactionTemplate;
 
-    public OrderService(OrderRepository orders, ProductCatalogClient catalog, OrderSagaOrchestrator saga,
-                        TransactionTemplate transaction) {
-        this.orders = orders;
-        this.catalog = catalog;
-        this.saga = saga;
-        this.transaction = transaction;
+    public OrderService(OrderRepository orderRepository, ProductCatalogClient productCatalogClient,
+                        OrderSagaOrchestrator orderSagaOrchestrator, TransactionTemplate transactionTemplate) {
+        this.orderRepository = orderRepository;
+        this.productCatalogClient = productCatalogClient;
+        this.orderSagaOrchestrator = orderSagaOrchestrator;
+        this.transactionTemplate = transactionTemplate;
     }
 
     /**
@@ -48,7 +48,7 @@ public class OrderService {
      * 3. Return immediately (202 Accepted); the saga continues asynchronously.
      */
     public PlaceOrderResult placeOrder(UUID customerId, String idempotencyKey, PlaceOrderRequest request) {
-        Optional<Order> existing = orders.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
+        Optional<Order> existing = orderRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
         if (existing.isPresent()) {
             return new PlaceOrderResult(OrderResponse.from(existing.get()), false);
         }
@@ -56,21 +56,22 @@ public class OrderService {
         PricedItems priced = priceItems(request);
         Order order = new Order(UuidV7.next(), customerId, priced.currency(), idempotencyKey, priced.items());
         try {
-            transaction.executeWithoutResult(status -> {
-                orders.save(order);
-                saga.start(order);
+            transactionTemplate.executeWithoutResult(status -> {
+                orderRepository.save(order);
+                orderSagaOrchestrator.start(order);
             });
             return new PlaceOrderResult(OrderResponse.from(order), true);
         } catch (DataIntegrityViolationException duplicate) {
             // Concurrent retry with the same key on another replica won the race – return its result.
-            return orders.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey)
+            return orderRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey)
                     .map(o -> new PlaceOrderResult(OrderResponse.from(o), false))
                     .orElseThrow(() -> duplicate);
         }
     }
 
     public OrderResponse get(UUID orderId, UUID callerId, boolean admin) {
-        Order order = orders.findById(orderId).orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
         if (!admin && !order.getCustomerId().equals(callerId)) {
             // Respond like "not found"? We use 403 for clarity; hiding existence (404) is also a valid choice.
             throw new AccessDeniedException("Not your order");
@@ -79,13 +80,13 @@ public class OrderService {
     }
 
     public PageResponse<OrderResponse> mine(UUID customerId, int page, int size) {
-        return PageResponse.of(orders.findByCustomerIdOrderByCreatedAtDesc(customerId,
+        return PageResponse.of(orderRepository.findByCustomerIdOrderByCreatedAtDesc(customerId,
                 PageRequest.of(page, Math.min(size, 100))), OrderResponse::from);
     }
 
     private PricedItems priceItems(PlaceOrderRequest request) {
         List<String> ids = request.items().stream().map(PlaceOrderRequest.Line::productId).distinct().toList();
-        Map<String, ProductSnapshot> products = catalog.findByIds(ids).stream()
+        Map<String, ProductSnapshot> products = productCatalogClient.findByIds(ids).stream()
                 .collect(Collectors.toMap(ProductSnapshot::id, Function.identity()));
 
         for (String id : ids) {
