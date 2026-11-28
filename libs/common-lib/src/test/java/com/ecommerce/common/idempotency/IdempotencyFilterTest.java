@@ -20,16 +20,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class IdempotencyFilterTest {
 
-    private final InMemoryStore store = new InMemoryStore();
+    private final InMemoryStore inMemoryStore = new InMemoryStore();
     private final AtomicInteger executions = new AtomicInteger();
-    private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
-    private IdempotencyFilter filter;
+    private final SimpleMeterRegistry simpleMeterRegistry = new SimpleMeterRegistry();
+    private IdempotencyFilter idempotencyFilter;
 
     @BeforeEach
     void setUp() {
-        filter = new IdempotencyFilter(store,
+        idempotencyFilter = new IdempotencyFilter(inMemoryStore,
                 new IdempotencyProperties(true, List.of("/api/v1/orders"), Duration.ofHours(1), Duration.ofSeconds(30)),
-                "order-service", meterRegistry);
+                "order-service", simpleMeterRegistry);
     }
 
     @Test
@@ -49,7 +49,8 @@ class IdempotencyFilterTest {
         assertThat(second.getStatus()).isEqualTo(202);
         assertThat(second.getContentAsString()).isEqualTo(first.getContentAsString());
         assertThat(second.getHeader(IdempotencyFilter.REPLAYED_HEADER)).isEqualTo("true");
-        assertThat(meterRegistry.get("ecommerce.idempotency.requests").tag("outcome", "replayed").counter().count())
+        assertThat(simpleMeterRegistry.get("ecommerce.idempotency.requests").tag("outcome", "replayed").counter()
+                .count())
                 .isEqualTo(1.0);
     }
 
@@ -64,7 +65,7 @@ class IdempotencyFilterTest {
 
     @Test
     void returnsConflictWhileFirstRequestIsInProgress() throws Exception {
-        store.tryAcquire("idempotency:order-service:anonymous:key-12345678",
+        inMemoryStore.tryAcquire("idempotency:order-service:anonymous:key-12345678",
                 IdempotencyRecord.inProgress(IdempotencyFilter.hash("POST", "/api/v1/orders",
                         "{\"a\":1}".getBytes(StandardCharsets.UTF_8))), Duration.ofSeconds(30));
 
@@ -110,7 +111,7 @@ class IdempotencyFilterTest {
             res.setContentType("application/json");
             res.getWriter().write("{\"orderId\":\"" + executions.get() + "\"}");
         };
-        filter.doFilter(request, response, chain);
+        idempotencyFilter.doFilter(request, response, chain);
         return response;
     }
 

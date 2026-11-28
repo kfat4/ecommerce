@@ -26,15 +26,17 @@ public class IdempotencyAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    IdempotencyStore idempotencyStore(StringRedisTemplate redis, ObjectMapper objectMapper) {
-        return new RedisIdempotencyStore(redis, objectMapper);
+    IdempotencyStore idempotencyStore(StringRedisTemplate stringRedisTemplate, ObjectMapper objectMapper) {
+        return new RedisIdempotencyStore(stringRedisTemplate, objectMapper);
     }
 
     @Bean
-    FilterRegistrationBean<IdempotencyFilter> idempotencyFilter(IdempotencyStore store, IdempotencyProperties properties,
+    FilterRegistrationBean<IdempotencyFilter> idempotencyFilter(IdempotencyStore idempotencyStore,
+                                                                IdempotencyProperties idempotencyProperties,
                                                                 @Value("${spring.application.name}") String serviceName,
                                                                 ObjectProvider<MeterRegistry> meterRegistry) {
-        var registration = new FilterRegistrationBean<>(new IdempotencyFilter(store, properties, serviceName,
+        var registration = new FilterRegistrationBean<>(new IdempotencyFilter(idempotencyStore, idempotencyProperties,
+                serviceName,
                 meterRegistry.getIfAvailable(SimpleMeterRegistry::new)));
         // Must run AFTER Spring Security (order -100) so the authenticated principal is known.
         registration.setOrder(Ordered.LOWEST_PRECEDENCE - 100);

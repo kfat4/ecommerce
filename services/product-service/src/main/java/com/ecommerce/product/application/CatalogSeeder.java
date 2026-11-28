@@ -26,11 +26,11 @@ public class CatalogSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(CatalogSeeder.class);
 
-    private final ProductRepository repository;
+    private final ProductRepository productRepository;
     private final ProductService productService;
 
-    public CatalogSeeder(ProductRepository repository, ProductService productService) {
-        this.repository = repository;
+    public CatalogSeeder(ProductRepository productRepository, ProductService productService) {
+        this.productRepository = productRepository;
         this.productService = productService;
     }
 
@@ -49,7 +49,7 @@ public class CatalogSeeder implements ApplicationRunner {
                         "accessories", new BigDecimal("12500.00"), "EUR", Map.of("material", "gold")));
         int created = 0;
         for (Product product : products) {
-            if (repository.existsById(product.getId())) {
+            if (productRepository.existsById(product.getId())) {
                 continue;
             }
             try {

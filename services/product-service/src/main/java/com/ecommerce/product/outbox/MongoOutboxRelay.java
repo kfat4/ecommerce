@@ -47,16 +47,16 @@ public class MongoOutboxRelay {
 
     private final MongoTemplate mongoTemplate;
     private final KafkaTemplate<String, String> kafkaTemplate;
-    private final ProductOutboxProperties properties;
-    private final OutboxMetrics metrics;
+    private final ProductOutboxProperties productOutboxProperties;
+    private final OutboxMetrics outboxMetrics;
     private final String instanceId = UuidV7.next().toString();
 
     public MongoOutboxRelay(MongoTemplate mongoTemplate, KafkaTemplate<String, String> kafkaTemplate,
-                            ProductOutboxProperties properties, MeterRegistry meterRegistry) {
+                            ProductOutboxProperties productOutboxProperties, MeterRegistry meterRegistry) {
         this.mongoTemplate = mongoTemplate;
         this.kafkaTemplate = kafkaTemplate;
-        this.properties = properties;
-        this.metrics = new OutboxMetrics(meterRegistry, "mongo");
+        this.productOutboxProperties = productOutboxProperties;
+        this.outboxMetrics = new OutboxMetrics(meterRegistry, "mongo");
     }
 
     @Scheduled(fixedDelayString = "${ecommerce.product-outbox.poll-interval-ms:500}")
@@ -65,7 +65,7 @@ public class MongoOutboxRelay {
         do {
             batch = claimBatch();
             publish(batch);
-        } while (batch.size() == properties.batchSize());
+        } while (batch.size() == productOutboxProperties.batchSize());
     }
 
     /** Same gauges as the PostgreSQL relay (store="mongo"), so one dashboard/alert covers both. */
@@ -75,17 +75,17 @@ public class MongoOutboxRelay {
         long count = mongoTemplate.count(pending, OutboxMessage.class);
         OutboxMessage oldest = count == 0 ? null
                 : mongoTemplate.findOne(pending.with(Sort.by("createdAt")).limit(1), OutboxMessage.class);
-        metrics.backlog(count, oldest == null ? null : oldest.getCreatedAt());
+        outboxMetrics.backlog(count, oldest == null ? null : oldest.getCreatedAt());
     }
 
     private List<OutboxMessage> claimBatch() {
         List<OutboxMessage> claimed = new ArrayList<>();
-        while (claimed.size() < properties.batchSize()) {
+        while (claimed.size() < productOutboxProperties.batchSize()) {
             Instant now = Instant.now();
             Query pending = new Query(where("publishedAt").is(null).and("availableAt").lte(now))
                     .with(Sort.by("createdAt"));
             Update lease = new Update()
-                    .set("availableAt", now.plus(properties.lease()))
+                    .set("availableAt", now.plus(productOutboxProperties.lease()))
                     .set("lockedBy", instanceId);
             OutboxMessage message = mongoTemplate.findAndModify(pending, lease,
                     FindAndModifyOptions.options().returnNew(true), OutboxMessage.class);
@@ -108,13 +108,13 @@ public class MongoOutboxRelay {
         for (int i = 0; i < batch.size(); i++) {
             OutboxMessage message = batch.get(i);
             try {
-                futures.get(i).get(properties.sendTimeout().toMillis(), TimeUnit.MILLISECONDS);
+                futures.get(i).get(productOutboxProperties.sendTimeout().toMillis(), TimeUnit.MILLISECONDS);
                 // Only the lease owner may complete it (guards against a takeover after an expired lease).
                 mongoTemplate.updateFirst(
                         new Query(where("_id").is(message.getId()).and("lockedBy").is(instanceId)),
                         new Update().set("publishedAt", Instant.now()),
                         OutboxMessage.class);
-                metrics.published(message.getTopic());
+                outboxMetrics.published(message.getTopic());
             } catch (Exception e) {
                 if (e instanceof InterruptedException) {
                     Thread.currentThread().interrupt();
@@ -127,7 +127,7 @@ public class MongoOutboxRelay {
                                 .set("lastError", truncate(e.getMessage()))
                                 .set("availableAt", Instant.now().plus(backoff(message.getAttempts() + 1))),
                         OutboxMessage.class);
-                metrics.failed(message.getTopic());
+                outboxMetrics.failed(message.getTopic());
             }
         }
     }

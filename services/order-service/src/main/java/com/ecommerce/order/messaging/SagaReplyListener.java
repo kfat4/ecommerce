@@ -22,25 +22,26 @@ public class SagaReplyListener {
     private static final Logger log = LoggerFactory.getLogger(SagaReplyListener.class);
     private static final String CONSUMER = "order-service";
 
-    private final MessageReader reader;
-    private final ProcessedMessageStore inbox;
-    private final OrderSagaOrchestrator orchestrator;
+    private final MessageReader messageReader;
+    private final ProcessedMessageStore processedMessageStore;
+    private final OrderSagaOrchestrator orderSagaOrchestrator;
 
-    public SagaReplyListener(MessageReader reader, ProcessedMessageStore inbox, OrderSagaOrchestrator orchestrator) {
-        this.reader = reader;
-        this.inbox = inbox;
-        this.orchestrator = orchestrator;
+    public SagaReplyListener(MessageReader messageReader, ProcessedMessageStore processedMessageStore,
+                             OrderSagaOrchestrator orderSagaOrchestrator) {
+        this.messageReader = messageReader;
+        this.processedMessageStore = processedMessageStore;
+        this.orderSagaOrchestrator = orderSagaOrchestrator;
     }
 
     @KafkaListener(topics = {Topics.INVENTORY_EVENTS, Topics.PAYMENT_EVENTS})
     @Transactional
     public void onReply(ConsumerRecord<String, String> record) {
-        IncomingMessage message = reader.read(record);
-        if (!inbox.markProcessed(message.messageId(), CONSUMER)) {
+        IncomingMessage message = messageReader.read(record);
+        if (!processedMessageStore.markProcessed(message.messageId(), CONSUMER)) {
             log.info("Duplicate reply ignored id={} type={}", message.messageId(), message.type());
             return;
         }
         log.info("Saga reply {} for order={}", message.type(), message.sagaPayload().orderId());
-        orchestrator.handle(message.sagaPayload());
+        orderSagaOrchestrator.handle(message.sagaPayload());
     }
 }

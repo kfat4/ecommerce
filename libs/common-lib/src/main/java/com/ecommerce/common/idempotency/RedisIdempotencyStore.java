@@ -12,33 +12,34 @@ import java.util.Optional;
  */
 public class RedisIdempotencyStore implements IdempotencyStore {
 
-    private final StringRedisTemplate redis;
+    private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
 
-    public RedisIdempotencyStore(StringRedisTemplate redis, ObjectMapper objectMapper) {
-        this.redis = redis;
+    public RedisIdempotencyStore(StringRedisTemplate stringRedisTemplate, ObjectMapper objectMapper) {
+        this.stringRedisTemplate = stringRedisTemplate;
         this.objectMapper = objectMapper;
     }
 
     @Override
     public Optional<IdempotencyRecord> find(String key) {
-        String json = redis.opsForValue().get(key);
+        String json = stringRedisTemplate.opsForValue().get(key);
         return json == null ? Optional.empty() : Optional.of(objectMapper.readValue(json, IdempotencyRecord.class));
     }
 
     @Override
     public boolean tryAcquire(String key, IdempotencyRecord inProgress, Duration ttl) {
-        Boolean acquired = redis.opsForValue().setIfAbsent(key, objectMapper.writeValueAsString(inProgress), ttl);
+        Boolean acquired = stringRedisTemplate.opsForValue().setIfAbsent(key,
+                objectMapper.writeValueAsString(inProgress), ttl);
         return Boolean.TRUE.equals(acquired);
     }
 
     @Override
     public void complete(String key, IdempotencyRecord completed, Duration ttl) {
-        redis.opsForValue().set(key, objectMapper.writeValueAsString(completed), ttl);
+        stringRedisTemplate.opsForValue().set(key, objectMapper.writeValueAsString(completed), ttl);
     }
 
     @Override
     public void release(String key) {
-        redis.delete(key);
+        stringRedisTemplate.delete(key);
     }
 }

@@ -17,23 +17,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/inventory")
 public class InventoryController {
 
-    private final StockRepository stock;
+    private final StockRepository stockRepository;
 
-    public InventoryController(StockRepository stock) {
-        this.stock = stock;
+    public InventoryController(StockRepository stockRepository) {
+        this.stockRepository = stockRepository;
     }
 
     @GetMapping("/{productId}")
     StockLevel get(@PathVariable String productId) {
-        return stock.find(productId).orElseThrow(() -> new ResourceNotFoundException("Inventory item", productId));
+        return stockRepository.find(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Inventory item", productId));
     }
 
     /** PUT is naturally idempotent: setting the same absolute value twice has the same effect as once. */
     @PutMapping("/{productId}")
     @PreAuthorize("hasRole('ADMIN')")
     StockLevel set(@PathVariable String productId, @Valid @RequestBody SetStockRequest request) {
-        stock.upsert(productId, request.available());
-        return stock.find(productId).orElseThrow();
+        stockRepository.upsert(productId, request.available());
+        return stockRepository.find(productId).orElseThrow();
     }
 
     public record SetStockRequest(@Min(0) int available) {

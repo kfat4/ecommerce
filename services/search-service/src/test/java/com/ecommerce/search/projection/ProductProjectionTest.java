@@ -48,15 +48,16 @@ class ProductProjectionTest {
         }
     }
 
-    private final VersionedInMemoryIndex index = new VersionedInMemoryIndex();
-    private final ProductProjection projection = new ProductProjection(index, new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+    private final VersionedInMemoryIndex versionedInMemoryIndex = new VersionedInMemoryIndex();
+    private final ProductProjection productProjection = new ProductProjection(versionedInMemoryIndex,
+            new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
 
     @Test
     void upsertEventBecomesSearchDocument() {
-        assertThat(projection.apply(upserted(0, "Laptop Pro 14", "1499.00")))
+        assertThat(productProjection.apply(upserted(0, "Laptop Pro 14", "1499.00")))
                 .isEqualTo(ProductIndex.WriteResult.APPLIED);
 
-        ProductDocument doc = index.docs.get("PRD-1001");
+        ProductDocument doc = versionedInMemoryIndex.docs.get("PRD-1001");
         assertThat(doc.name()).isEqualTo("Laptop Pro 14");
         assertThat(doc.price()).isEqualByComparingTo("1499.00");
         assertThat(doc.active()).isTrue();
@@ -66,36 +67,36 @@ class ProductProjectionTest {
 
     @Test
     void duplicateDeliveryIsIgnored() {
-        projection.apply(upserted(1, "Laptop Pro 14", "1499.00"));
+        productProjection.apply(upserted(1, "Laptop Pro 14", "1499.00"));
 
-        assertThat(projection.apply(upserted(1, "Laptop Pro 14", "1499.00")))
+        assertThat(productProjection.apply(upserted(1, "Laptop Pro 14", "1499.00")))
                 .isEqualTo(ProductIndex.WriteResult.STALE);
-        assertThat(index.writes).hasSize(1);
+        assertThat(versionedInMemoryIndex.writes).hasSize(1);
     }
 
     @Test
     void olderEventArrivingLateDoesNotOverwriteNewerState() {
-        projection.apply(upserted(2, "Laptop Pro 14 (2026)", "1399.00"));
+        productProjection.apply(upserted(2, "Laptop Pro 14 (2026)", "1399.00"));
 
-        assertThat(projection.apply(upserted(1, "Laptop Pro 14", "1499.00")))
+        assertThat(productProjection.apply(upserted(1, "Laptop Pro 14", "1499.00")))
                 .isEqualTo(ProductIndex.WriteResult.STALE);
-        assertThat(index.docs.get("PRD-1001").price()).isEqualByComparingTo("1399.00");
+        assertThat(versionedInMemoryIndex.docs.get("PRD-1001").price()).isEqualByComparingTo("1399.00");
     }
 
     @Test
     void deleteLeavesTombstoneThatBlocksResurrection() {
-        projection.apply(upserted(1, "Laptop Pro 14", "1499.00"));
-        projection.apply(new ProductDeletedEvent("PRD-1001", 2, Instant.now()));
+        productProjection.apply(upserted(1, "Laptop Pro 14", "1499.00"));
+        productProjection.apply(new ProductDeletedEvent("PRD-1001", 2, Instant.now()));
 
-        ProductDocument tombstone = index.docs.get("PRD-1001");
+        ProductDocument tombstone = versionedInMemoryIndex.docs.get("PRD-1001");
         assertThat(tombstone.deleted()).isTrue();
         assertThat(tombstone.active()).isFalse();
         assertThat(tombstone.name()).isNull();
 
         // a delayed upsert from before the delete must not bring the product back
-        assertThat(projection.apply(upserted(1, "Laptop Pro 14", "1499.00")))
+        assertThat(productProjection.apply(upserted(1, "Laptop Pro 14", "1499.00")))
                 .isEqualTo(ProductIndex.WriteResult.STALE);
-        assertThat(index.docs.get("PRD-1001").deleted()).isTrue();
+        assertThat(versionedInMemoryIndex.docs.get("PRD-1001").deleted()).isTrue();
     }
 
     private static ProductUpsertedEvent upserted(long version, String name, String price) {

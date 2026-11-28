@@ -12,6 +12,8 @@ paths:
 - `@Transactional` belongs on application services. Keep transactions short: no HTTP or Kafka calls
   inside one. Fetch remote data first, then open the transaction (see `OrderService.placeOrder`).
 - Constructor injection only. No field injection, no Lombok.
+- Name a field or a constructor/method parameter that holds a collaborator after its type in lowerCamelCase
+  (`OrderRepository orderRepository`, not `orders`). Domain values and collections keep meaningful names.
 - DTOs, events and config properties are `record`s. Use sealed interfaces + exhaustive `switch` for
   closed sets of message types (see `ProductEvent`).
 - Errors: throw `BusinessException`, `ResourceNotFoundException` or `ServiceUnavailableException`;

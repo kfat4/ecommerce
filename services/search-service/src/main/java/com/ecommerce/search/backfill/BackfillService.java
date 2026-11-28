@@ -28,14 +28,14 @@ public class BackfillService {
     private static final Logger log = LoggerFactory.getLogger(BackfillService.class);
     private static final int PAGE_SIZE = 200;
 
-    private final ProductCatalogApi catalog;
-    private final ProductIndex index;
+    private final ProductCatalogApi productCatalogApi;
+    private final ProductIndex productIndex;
     /** One backfill per instance at a time; the operation is idempotent, so a parallel run elsewhere is harmless. */
     private final AtomicBoolean running = new AtomicBoolean();
 
-    public BackfillService(ProductCatalogApi catalog, ProductIndex index) {
-        this.catalog = catalog;
-        this.index = index;
+    public BackfillService(ProductCatalogApi productCatalogApi, ProductIndex productIndex) {
+        this.productCatalogApi = productCatalogApi;
+        this.productIndex = productIndex;
     }
 
     public BackfillReport run() {
@@ -48,8 +48,8 @@ public class BackfillService {
             int page = 0;
             int totalPages;
             do {
-                ProductCatalogApi.ExportPage batch = catalog.export(page, PAGE_SIZE);
-                total = total.plus(index.bulkUpsert(toDocuments(batch.content(), started)));
+                ProductCatalogApi.ExportPage batch = productCatalogApi.export(page, PAGE_SIZE);
+                total = total.plus(productIndex.bulkUpsert(toDocuments(batch.content(), started)));
                 totalPages = batch.totalPages();
                 page++;
             } while (page < totalPages);

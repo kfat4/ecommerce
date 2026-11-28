@@ -30,51 +30,53 @@ class StockProceduresIT {
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 
-    static JdbcTemplate jdbc;
-    static StockRepository stock;
+    static JdbcTemplate jdbcTemplate;
+    static StockRepository stockRepository;
 
     @BeforeAll
     static void migrate() {
         var dataSource = new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
         Flyway.configure().dataSource(dataSource).load().migrate();
-        jdbc = new JdbcTemplate(dataSource);
-        stock = new StockRepository(jdbc, JsonMapper.builder().build());
+        jdbcTemplate = new JdbcTemplate(dataSource);
+        stockRepository = new StockRepository(jdbcTemplate, JsonMapper.builder().build());
     }
 
     @Test
     void reservesAllLinesOrNothing() {
-        jdbc.update("INSERT INTO inventory_items (product_id, available_quantity) VALUES ('T-1', 5), ('T-2', 1)");
+        jdbcTemplate.update(
+                "INSERT INTO inventory_items (product_id, available_quantity) VALUES ('T-1', 5), ('T-2', 1)");
         UUID order = UUID.randomUUID();
 
-        var result = stock.reserve(order, List.of(line("T-1", 2), line("T-2", 2)));
+        var result = stockRepository.reserve(order, List.of(line("T-1", 2), line("T-2", 2)));
 
         assertThat(result.success()).isFalse();
         assertThat(result.reason()).isEqualTo("INSUFFICIENT_STOCK:T-2");
-        assertThat(stock.find("T-1").orElseThrow().available()).isEqualTo(5); // untouched: all-or-nothing
+        assertThat(stockRepository.find("T-1").orElseThrow().available()).isEqualTo(5); // untouched: all-or-nothing
     }
 
     @Test
     void reserveIsIdempotentAndReleaseGivesStockBack() {
-        jdbc.update("INSERT INTO inventory_items (product_id, available_quantity) VALUES ('T-3', 10)");
+        jdbcTemplate.update("INSERT INTO inventory_items (product_id, available_quantity) VALUES ('T-3', 10)");
         UUID order = UUID.randomUUID();
 
-        assertThat(stock.reserve(order, List.of(line("T-3", 4))).reason()).isEqualTo("RESERVED");
-        assertThat(stock.reserve(order, List.of(line("T-3", 4))).reason()).isEqualTo("ALREADY_RESERVED");
-        assertThat(stock.find("T-3").orElseThrow().available()).isEqualTo(6);
+        assertThat(stockRepository.reserve(order, List.of(line("T-3", 4))).reason()).isEqualTo("RESERVED");
+        assertThat(stockRepository.reserve(order, List.of(line("T-3", 4))).reason()).isEqualTo("ALREADY_RESERVED");
+        assertThat(stockRepository.find("T-3").orElseThrow().available()).isEqualTo(6);
 
-        assertThat(stock.release(order)).isEqualTo(1);
-        assertThat(stock.release(order)).isZero(); // idempotent compensation
-        assertThat(stock.find("T-3").orElseThrow().available()).isEqualTo(10);
+        assertThat(stockRepository.release(order)).isEqualTo(1);
+        assertThat(stockRepository.release(order)).isZero(); // idempotent compensation
+        assertThat(stockRepository.find("T-3").orElseThrow().available()).isEqualTo(10);
 
         // a late reserve command after compensation must not reserve again
-        assertThat(stock.reserve(order, List.of(line("T-3", 4))).reason()).isEqualTo("ALREADY_RELEASED");
+        assertThat(stockRepository.reserve(order, List.of(line("T-3", 4))).reason()).isEqualTo("ALREADY_RELEASED");
     }
 
     @Test
     void neverOversellsUnderConcurrency() throws Exception {
-        jdbc.update("INSERT INTO inventory_items (product_id, available_quantity) VALUES ('T-4', 10)");
+        jdbcTemplate.update("INSERT INTO inventory_items (product_id, available_quantity) VALUES ('T-4', 10)");
         List<Callable<Boolean>> buyers = java.util.stream.IntStream.range(0, 30)
-                .<Callable<Boolean>>mapToObj(i -> () -> stock.reserve(UUID.randomUUID(), List.of(line("T-4", 1))).success())
+                .<Callable<Boolean>>mapToObj(i -> () -> stockRepository.reserve(UUID.randomUUID(), List.of(line("T-4",
+                        1))).success())
                 .toList();
 
         try (var pool = Executors.newFixedThreadPool(10)) {
@@ -87,7 +89,7 @@ class StockProceduresIT {
             }).count();
             assertThat(successes).isEqualTo(10);
         }
-        assertThat(stock.find("T-4").orElseThrow().available()).isZero();
+        assertThat(stockRepository.find("T-4").orElseThrow().available()).isZero();
     }
 
     private static OrderLine line(String productId, int quantity) {

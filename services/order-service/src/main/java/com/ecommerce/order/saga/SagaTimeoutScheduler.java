@@ -13,17 +13,17 @@ import java.time.Instant;
 @Component
 public class SagaTimeoutScheduler {
 
-    private final OrderSagaRepository sagas;
-    private final OrderSagaOrchestrator orchestrator;
+    private final OrderSagaRepository orderSagaRepository;
+    private final OrderSagaOrchestrator orderSagaOrchestrator;
 
-    public SagaTimeoutScheduler(OrderSagaRepository sagas, OrderSagaOrchestrator orchestrator) {
-        this.sagas = sagas;
-        this.orchestrator = orchestrator;
+    public SagaTimeoutScheduler(OrderSagaRepository orderSagaRepository, OrderSagaOrchestrator orderSagaOrchestrator) {
+        this.orderSagaRepository = orderSagaRepository;
+        this.orderSagaOrchestrator = orderSagaOrchestrator;
     }
 
     @Scheduled(fixedDelayString = "${ecommerce.saga.timeout-check-ms:10000}")
     @Transactional
     public void checkTimeouts() {
-        sagas.lockExpired(Instant.now(), 50).forEach(orchestrator::onTimeout);
+        orderSagaRepository.lockExpired(Instant.now(), 50).forEach(orderSagaOrchestrator::onTimeout);
     }
 }

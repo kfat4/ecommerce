@@ -22,20 +22,21 @@ import java.util.UUID;
 @Service
 public class TokenService {
 
-    private final JwtEncoder encoder;
-    private final JwtProperties properties;
+    private final JwtEncoder jwtEncoder;
+    private final JwtProperties jwtProperties;
 
-    public TokenService(JwtProperties properties) {
-        this.properties = properties;
-        this.encoder = new NimbusJwtEncoder(new ImmutableSecret<>(ResourceServerSecurityAutoConfiguration.secretKey(properties)));
+    public TokenService(JwtProperties jwtProperties) {
+        this.jwtProperties = jwtProperties;
+        this.jwtEncoder = new NimbusJwtEncoder(
+                new ImmutableSecret<>(ResourceServerSecurityAutoConfiguration.secretKey(jwtProperties)));
     }
 
     public IssuedToken issue(UserAccount user) {
         Instant now = Instant.now();
-        Instant expiresAt = now.plus(properties.accessTokenTtl());
+        Instant expiresAt = now.plus(jwtProperties.accessTokenTtl());
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .id(UUID.randomUUID().toString())
-                .issuer(properties.issuer())
+                .issuer(jwtProperties.issuer())
                 .subject(user.getId().toString())
                 .issuedAt(now)
                 .expiresAt(expiresAt)
@@ -44,8 +45,8 @@ public class TokenService {
                 .claim("roles", user.getRoles())
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
-        String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-        return new IssuedToken(token, properties.accessTokenTtl().toSeconds());
+        String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        return new IssuedToken(token, jwtProperties.accessTokenTtl().toSeconds());
     }
 
     public record IssuedToken(String value, long expiresInSeconds) {

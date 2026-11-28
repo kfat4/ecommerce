@@ -21,17 +21,17 @@ import java.util.Objects;
 @Service
 public class ProductSearchService {
 
-    private final ElasticsearchClient client;
-    private final ProductQueryFactory queries;
+    private final ElasticsearchClient elasticsearchClient;
+    private final ProductQueryFactory productQueryFactory;
 
-    public ProductSearchService(ElasticsearchClient client, ProductQueryFactory queries) {
-        this.client = client;
-        this.queries = queries;
+    public ProductSearchService(ElasticsearchClient elasticsearchClient, ProductQueryFactory productQueryFactory) {
+        this.elasticsearchClient = elasticsearchClient;
+        this.productQueryFactory = productQueryFactory;
     }
 
     public SearchResult search(ProductSearchCriteria criteria) {
         SearchResponse<ProductDocument> response = execute(() ->
-                client.search(queries.search(criteria), ProductDocument.class));
+                elasticsearchClient.search(productQueryFactory.search(criteria), ProductDocument.class));
         List<ProductHit> items = response.hits().hits().stream().map(ProductSearchService::toHit).toList();
         long total = response.hits().total() == null ? items.size() : response.hits().total().value();
 
@@ -57,7 +57,7 @@ public class ProductSearchService {
         // exactly those fields: mapping the partial _source to ProductDocument fails, because Jackson 3 refuses
         // to put a missing value into a primitive (`long version`, `boolean active`).
         SearchResponse<Suggestion> response = execute(() ->
-                client.search(queries.suggest(prefix.strip(), size), Suggestion.class));
+                elasticsearchClient.search(productQueryFactory.suggest(prefix.strip(), size), Suggestion.class));
         return response.hits().hits().stream()
                 .map(Hit::source)
                 .filter(Objects::nonNull)

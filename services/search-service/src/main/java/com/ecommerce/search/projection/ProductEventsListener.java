@@ -21,20 +21,20 @@ import org.springframework.stereotype.Component;
 @Component
 public class ProductEventsListener {
 
-    private final MessageReader reader;
-    private final ProductProjection projection;
+    private final MessageReader messageReader;
+    private final ProductProjection productProjection;
 
-    public ProductEventsListener(MessageReader reader, ProductProjection projection) {
-        this.reader = reader;
-        this.projection = projection;
+    public ProductEventsListener(MessageReader messageReader, ProductProjection productProjection) {
+        this.messageReader = messageReader;
+        this.productProjection = productProjection;
     }
 
     @KafkaListener(topics = Topics.PRODUCT_EVENTS)
     public void onProductEvent(ConsumerRecord<String, String> record) {
-        IncomingMessage message = reader.read(record);
+        IncomingMessage message = messageReader.read(record);
         if (!(message.payload() instanceof ProductEvent event)) {
             throw new NonRetryableMessageException("Unexpected message on product.events: " + message.type());
         }
-        projection.apply(event);
+        productProjection.apply(event);
     }
 }

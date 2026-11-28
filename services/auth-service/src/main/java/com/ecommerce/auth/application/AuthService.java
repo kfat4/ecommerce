@@ -16,14 +16,15 @@ import java.util.Locale;
 @Service
 public class AuthService {
 
-    private final UserAccountRepository users;
+    private final UserAccountRepository userAccountRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     /** Used to spend the same CPU time for unknown e-mails as for wrong passwords (prevents user enumeration). */
     private final String dummyHash;
 
-    public AuthService(UserAccountRepository users, PasswordEncoder passwordEncoder, TokenService tokenService) {
-        this.users = users;
+    public AuthService(UserAccountRepository userAccountRepository, PasswordEncoder passwordEncoder,
+                       TokenService tokenService) {
+        this.userAccountRepository = userAccountRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.dummyHash = passwordEncoder.encode("dummy-password-for-timing");
@@ -32,11 +33,12 @@ public class AuthService {
     @Transactional
     public UserAccount register(String email, String password, String fullName, List<String> roles) {
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
-        if (users.existsByEmailIgnoreCase(normalizedEmail)) {
+        if (userAccountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new BusinessException("email-already-registered", "This e-mail address is already registered.");
         }
         try {
-            return users.saveAndFlush(new UserAccount(UuidV7.next(), normalizedEmail, passwordEncoder.encode(password),
+            return userAccountRepository.saveAndFlush(new UserAccount(UuidV7.next(), normalizedEmail,
+                    passwordEncoder.encode(password),
                     fullName, roles));
         } catch (DataIntegrityViolationException e) {
             // Two replicas raced on the same e-mail: the unique index is the real guard, the exists() check is UX.
@@ -46,7 +48,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public TokenService.IssuedToken login(String email, String password) {
-        var user = users.findByEmailIgnoreCase(email.trim());
+        var user = userAccountRepository.findByEmailIgnoreCase(email.trim());
         String hash = user.map(UserAccount::getPasswordHash).orElse(dummyHash);
         boolean matches = passwordEncoder.matches(password, hash);
         if (user.isEmpty() || !matches) {

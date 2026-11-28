@@ -37,12 +37,12 @@ public class ProductService {
     public static final String CACHE = "products";
     private static final String AGGREGATE = "Product";
 
-    private final ProductRepository repository;
-    private final MongoOutboxPublisher outbox;
+    private final ProductRepository productRepository;
+    private final MongoOutboxPublisher mongoOutboxPublisher;
 
-    public ProductService(ProductRepository repository, MongoOutboxPublisher outbox) {
-        this.repository = repository;
-        this.outbox = outbox;
+    public ProductService(ProductRepository productRepository, MongoOutboxPublisher mongoOutboxPublisher) {
+        this.productRepository = productRepository;
+        this.mongoOutboxPublisher = mongoOutboxPublisher;
     }
 
     @Cacheable(cacheNames = CACHE, key = "#id")
@@ -53,14 +53,14 @@ public class ProductService {
     public PageResponse<ProductResponse> list(String category, int page, int size) {
         var pageable = PageRequest.of(page, Math.min(size, 100), Sort.by("name"));
         var result = category == null
-                ? repository.findByActiveTrue(pageable)
-                : repository.findByCategoryAndActiveTrue(category, pageable);
+                ? productRepository.findByActiveTrue(pageable)
+                : productRepository.findByCategoryAndActiveTrue(category, pageable);
         return PageResponse.of(result, ProductResponse::from);
     }
 
     /** Batch lookup for order-service: one round trip instead of N calls (avoid chatty service-to-service APIs). */
     public List<ProductResponse> findAll(Collection<String> ids) {
-        return repository.findAllById(ids).stream()
+        return productRepository.findAllById(ids).stream()
                 .filter(p -> !p.isDeleted())
                 .map(ProductResponse::from)
                 .toList();
@@ -69,7 +69,7 @@ public class ProductService {
     /** Full catalogue export (including soft-deleted products) used to (re)build read models such as the search index. */
     public PageResponse<ProductExport> export(int page, int size) {
         var pageable = PageRequest.of(page, Math.min(size, 500), Sort.by("id"));
-        return PageResponse.of(repository.findAll(pageable), ProductExport::from);
+        return PageResponse.of(productRepository.findAll(pageable), ProductExport::from);
     }
 
     @Transactional
@@ -78,8 +78,8 @@ public class ProductService {
                 request.name(), request.description(), request.category(), request.price(), request.currency(),
                 request.attributes());
         try {
-            Product saved = repository.insert(product);
-            outbox.publish(Topics.PRODUCT_EVENTS, saved.getId(), ProductEvents.upserted(saved));
+            Product saved = productRepository.insert(product);
+            mongoOutboxPublisher.publish(Topics.PRODUCT_EVENTS, saved.getId(), ProductEvents.upserted(saved));
             return ProductResponse.from(saved);
         } catch (DuplicateKeyException e) {
             throw new BusinessException("sku-already-exists", "A product with this SKU already exists.");
@@ -89,8 +89,8 @@ public class ProductService {
     /** Used by the demo seeder. Throws {@link DuplicateKeyException} if another replica inserted it first. */
     @Transactional
     public void seed(Product product) {
-        Product saved = repository.insert(product);
-        outbox.publish(Topics.PRODUCT_EVENTS, saved.getId(), ProductEvents.upserted(saved));
+        Product saved = productRepository.insert(product);
+        mongoOutboxPublisher.publish(Topics.PRODUCT_EVENTS, saved.getId(), ProductEvents.upserted(saved));
     }
 
     @Transactional
@@ -99,8 +99,8 @@ public class ProductService {
         Product product = findLive(id);
         product.update(request.name(), request.description(), request.price(), request.attributes(), request.active());
         // @Version -> optimistic locking: a concurrent update raises OptimisticLockingFailureException (HTTP 409).
-        Product saved = repository.save(product);
-        outbox.publish(Topics.PRODUCT_EVENTS, saved.getId(), ProductEvents.upserted(saved));
+        Product saved = productRepository.save(product);
+        mongoOutboxPublisher.publish(Topics.PRODUCT_EVENTS, saved.getId(), ProductEvents.upserted(saved));
         return ProductResponse.from(saved);
     }
 
@@ -108,17 +108,18 @@ public class ProductService {
     @Transactional
     @CacheEvict(cacheNames = CACHE, key = "#id")
     public void delete(String id) {
-        Product product = repository.findById(id).orElseThrow(() -> new ResourceNotFoundException(AGGREGATE, id));
+        Product product = productRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(AGGREGATE,
+                id));
         if (product.isDeleted()) {
             return;
         }
         product.markDeleted();
-        Product saved = repository.save(product);
-        outbox.publish(Topics.PRODUCT_EVENTS, saved.getId(), ProductEvents.deleted(saved));
+        Product saved = productRepository.save(product);
+        mongoOutboxPublisher.publish(Topics.PRODUCT_EVENTS, saved.getId(), ProductEvents.deleted(saved));
     }
 
     private Product findLive(String id) {
-        return repository.findById(id)
+        return productRepository.findById(id)
                 .filter(p -> !p.isDeleted())
                 .orElseThrow(() -> new ResourceNotFoundException(AGGREGATE, id));
     }

@@ -20,7 +20,7 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     private static final Pattern SAFE = Pattern.compile("[A-Za-z0-9._-]{1,64}");
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         String incoming = request.getHeader(CorrelationId.HEADER);
         // Never trust client input blindly: it ends up in logs (log injection) and headers.
@@ -30,7 +30,7 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
         MDC.put(CorrelationId.MDC_KEY, correlationId);
         response.setHeader(CorrelationId.HEADER, correlationId);
         try {
-            chain.doFilter(request, response);
+            filterChain.doFilter(request, response);
         } finally {
             MDC.remove(CorrelationId.MDC_KEY);
         }

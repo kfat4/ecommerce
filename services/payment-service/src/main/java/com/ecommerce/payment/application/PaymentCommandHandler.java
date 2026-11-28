@@ -37,24 +37,25 @@ public class PaymentCommandHandler {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentCommandHandler.class);
 
-    private final MessageReader reader;
-    private final PaymentRepository payments;
-    private final PaymentProviderClient provider;
-    private final OutboxPublisher outbox;
-    private final TransactionTemplate transaction;
+    private final MessageReader messageReader;
+    private final PaymentRepository paymentRepository;
+    private final PaymentProviderClient paymentProviderClient;
+    private final OutboxPublisher outboxPublisher;
+    private final TransactionTemplate transactionTemplate;
 
-    public PaymentCommandHandler(MessageReader reader, PaymentRepository payments, PaymentProviderClient provider,
-                                 OutboxPublisher outbox, TransactionTemplate transaction) {
-        this.reader = reader;
-        this.payments = payments;
-        this.provider = provider;
-        this.outbox = outbox;
-        this.transaction = transaction;
+    public PaymentCommandHandler(MessageReader messageReader, PaymentRepository paymentRepository,
+                                 PaymentProviderClient paymentProviderClient, OutboxPublisher outboxPublisher,
+                                 TransactionTemplate transactionTemplate) {
+        this.messageReader = messageReader;
+        this.paymentRepository = paymentRepository;
+        this.paymentProviderClient = paymentProviderClient;
+        this.outboxPublisher = outboxPublisher;
+        this.transactionTemplate = transactionTemplate;
     }
 
     @KafkaListener(topics = Topics.PAYMENT_COMMANDS)
     public void onCommand(ConsumerRecord<String, String> record) {
-        IncomingMessage message = reader.read(record);
+        IncomingMessage message = messageReader.read(record);
         if (!(message.payload() instanceof ProcessPaymentCommand command)) {
             throw new NonRetryableMessageException("Unexpected command " + message.type());
         }
@@ -62,14 +63,14 @@ public class PaymentCommandHandler {
         Payment payment = findOrCreate(command);
         if (payment.getStatus().isFinal()) {
             log.info("Payment for order={} already {} – re-sending reply", command.orderId(), payment.getStatus());
-            transaction.executeWithoutResult(s -> publishResult(payment));
+            transactionTemplate.executeWithoutResult(s -> publishResult(payment));
             return;
         }
 
-        var response = provider.charge(command.orderId(), command.amount(), command.currency());
+        var response = paymentProviderClient.charge(command.orderId(), command.amount(), command.currency());
 
-        transaction.executeWithoutResult(status -> {
-            Payment current = payments.findByOrderId(command.orderId()).orElseThrow();
+        transactionTemplate.executeWithoutResult(status -> {
+            Payment current = paymentRepository.findByOrderId(command.orderId()).orElseThrow();
             if (response.approved()) {
                 current.complete(response.id());
             } else {
@@ -82,12 +83,13 @@ public class PaymentCommandHandler {
     }
 
     private Payment findOrCreate(ProcessPaymentCommand command) {
-        return payments.findByOrderId(command.orderId()).orElseGet(() -> {
+        return paymentRepository.findByOrderId(command.orderId()).orElseGet(() -> {
             try {
-                return transaction.execute(s -> payments.saveAndFlush(new Payment(UuidV7.next(), command.orderId(),
+                return transactionTemplate.execute(s -> paymentRepository.saveAndFlush(new Payment(UuidV7.next(),
+                        command.orderId(),
                         command.customerId(), command.amount(), command.currency())));
             } catch (DataIntegrityViolationException raceWithOtherReplica) {
-                return payments.findByOrderId(command.orderId()).orElseThrow();
+                return paymentRepository.findByOrderId(command.orderId()).orElseThrow();
             }
         });
     }
@@ -98,6 +100,6 @@ public class PaymentCommandHandler {
             case FAILED -> new PaymentFailedEvent(payment.getOrderId(), payment.getFailureReason());
             case PENDING -> throw new IllegalStateException("Cannot publish a pending payment");
         };
-        outbox.publish(Topics.PAYMENT_EVENTS, "Order", payment.getOrderId().toString(), event);
+        outboxPublisher.publish(Topics.PAYMENT_EVENTS, "Order", payment.getOrderId().toString(), event);
     }
 }
