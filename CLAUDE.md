@@ -99,6 +99,9 @@ Why each rule exists is in `docs/adr/`. Read the relevant ADR before changing a 
   what the trade-off is and which production concern it addresses. Link the file and line.
 - **Decisions leave a trace.** An architectural choice gets an ADR (`/write-adr`). A gotcha that cost real
   time goes into shared memory (`/remember`).
+- **Words are agreed once.** When a design or review settles what a domain word means (or exposes two words
+  for one thing), update the domain language in `.claude/memory/glossary.md` in the same change, not later.
+  Challenge a term that contradicts it.
 
 ## Git
 
