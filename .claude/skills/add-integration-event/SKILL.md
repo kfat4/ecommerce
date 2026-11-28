@@ -26,4 +26,5 @@ Request: $ARGUMENTS
 7. **Test** – producer writes the outbox row in the same transaction; consumer handles duplicate,
    out-of-order and unknown-field payloads.
 8. **Observe** – is there something to alert on (failures, lag, stuck process)? Add the metric and rule.
-9. **Document** – the event catalogue in `docs/architecture/01-genel-bakis.md`.
+9. **Document** – the flow catalogue in `docs/architecture/04-akis-katalogu.md` (topic table, and the saga
+   table if the orchestrator reacts to it); run the checks in its last section.
