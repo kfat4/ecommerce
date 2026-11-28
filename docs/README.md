@@ -2,7 +2,8 @@
 
 | Belge | İçerik |
 |---|---|
-| [architecture/01-genel-bakis.md](architecture/01-genel-bakis.md) | Bugünkü mimari: servisler, veri sahipliği, sipariş akışı, olay kataloğu |
+| [architecture/01-genel-bakis.md](architecture/01-genel-bakis.md) | Bugünkü mimari: servisler, veri sahipliği, sipariş akışı |
+| [architecture/04-akis-katalogu.md](architecture/04-akis-katalogu.md) | Servisler arası her bağlantı: Kafka topic'leri, HTTP çağrıları, gateway rotaları, saga adımları |
 | [architecture/02-hedef-mimari.md](architecture/02-hedef-mimari.md) | Gerçek bir e-ticaret backend'inin alanları ve bizdeki eksikler |
 | [roadmap.md](roadmap.md) | Fazlar: ne eklenecek, her fazda ne öğrenilecek |
 | [adr/](adr/README.md) | Mimari karar kayıtları: neden böyle yaptık |

@@ -5,6 +5,8 @@ tools: Read, Grep, Glob, Bash
 model: opus
 color: red
 memory: project
+skills:
+  - code-context
 ---
 
 You review this platform as an attacker would, then report as an engineer.

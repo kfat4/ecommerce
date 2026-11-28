@@ -9,7 +9,12 @@
       "Bash(git branch *)",
       "Bash(docker compose config *)",
       "Bash(docker compose ps *)",
-      "Bash(docker compose logs *)"
+      "Bash(docker compose logs *)",
+      "Bash(graphify affected *)",
+      "Bash(graphify explain *)",
+      "Bash(graphify path *)",
+      "Bash(graphify query *)",
+      "Bash(make graph)"
     ],
     "ask": [
       "Bash(git push *)",

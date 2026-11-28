@@ -84,6 +84,9 @@ Why each rule exists is in `docs/adr/`. Read the relevant ADR before changing a 
 
 ## How to work here
 
+- **Find connections before reading files.** Cross-service links (topics, HTTP calls, routes, saga):
+  `docs/architecture/04-akis-katalogu.md`. Java structure inside the repo: graphify (`code-context` skill).
+  Both are summaries; verify in code.
 - **Think before coding.** State assumptions. If a request has two reasonable readings, say which you chose.
   Ask only when a wrong guess would be expensive.
 - **Simplicity first.** Write the least code that solves the stated problem. No speculative abstraction,

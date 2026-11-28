@@ -25,3 +25,5 @@ paths:
 - Saga handlers guard with the current step/status (`OrderSaga.isAt`) so duplicates and late replies are
   no-ops. Every step that changes another service needs a compensation or a documented reason why not.
 - Never assume a timeout means failure when money is involved: retry the idempotent command instead.
+- Adding, removing or moving a topic, listener or `outbox.publish` call: update
+  `docs/architecture/04-akis-katalogu.md` in the same change.

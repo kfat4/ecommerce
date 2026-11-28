@@ -92,3 +92,7 @@ Format: `YYYY-MM-DD` – problem → cause → fix. `verified:` says how we know
   invisible, and `--undirected` paths go through shared classes (OutboxPublisher, JdbcTemplate), not message flow.
   Do not infer coupling, or its absence, from it; do not run `graphify install`. See `docs/ai/graphify.md`.
   verified: 0.9.112.
+- 2026-11-28 – Agents reach graphify only through the `code-context` skill (preloaded in agent frontmatter).
+  `make graph` rewrites tracked files in `graphify-out/` even when no Java changed, and adds untracked cache
+  files: run `git restore graphify-out/ && git clean -fdq graphify-out/` before a feature commit.
+  verified: make graph on a fresh graph dirtied 4 tracked files.

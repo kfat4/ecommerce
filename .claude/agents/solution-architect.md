@@ -6,6 +6,7 @@ model: opus
 color: purple
 memory: project
 skills:
+  - code-context
   - write-adr
 ---
 

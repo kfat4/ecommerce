@@ -127,18 +127,8 @@ Bu üçü birlikte "etkide tam bir kez" (effectively-once) sonucunu verir.
 
 ## 5. Olay kataloğu
 
-| Topic | Mesaj | Üreten | Tüketen | Anahtar |
-|---|---|---|---|---|
-| `inventory.commands` | `ReserveInventoryCommand`, `ReleaseInventoryCommand` | order | inventory | orderId |
-| `inventory.events` | `InventoryReservedEvent`, `InventoryReservationFailedEvent`, `InventoryReleasedEvent` | inventory | order | orderId |
-| `payment.commands` | `ProcessPaymentCommand` | order | payment | orderId |
-| `payment.events` | `PaymentCompletedEvent`, `PaymentFailedEvent` | payment | order | orderId |
-| `order.events` | `OrderConfirmedEvent`, `OrderCancelledEvent` | order | notification | orderId |
-| `product.events` (compacted) | `ProductUpsertedEvent`, `ProductDeletedEvent` | product | search | productId |
-
-Her topic 3 partition ile açılır; her birinin `.DLT` uzantılı ölü mektup topic'i vardır. Başarısız mesaj
-üstel bekleme ile 4 kez denenir, sonra DLT'ye gider. Bozuk mesaj (`NonRetryableMessageException`) denenmeden
-DLT'ye gider.
+Topic'ler, üreten ve tüketen sınıflar, senkron HTTP çağrıları ve gateway rotaları tek yerde tutulur:
+[Akış kataloğu](04-akis-katalogu.md).
 
 ## 6. Okuma modeli (CQRS)
 

@@ -48,6 +48,21 @@ graphify query "how does the order saga reserve stock" --budget 1200
 `Ambiguous` yanıtı gelirse listelenen tam `id` ile tekrar dene. Java'da sınıf ile kurucu metodu aynı adı taşır
 ve graphify ikisini ayrı düğüm yapar; bu yüzden açık kurucusu olan sınıflarda kısa ad çoğu zaman yetmez.
 
+## Ajanlar nasıl kullanır
+
+Ajanlar grafiği [`code-context`](../../.claude/skills/code-context/SKILL.md) skill'i üzerinden kullanır. Skill,
+kod okuyan ajanlara önceden yüklüdür ([ai/README.md](README.md)). Kuralları:
+
+- Servisler arası soru (topic, HTTP çağrısı, rota, saga) önce
+  [akış kataloğuna](../architecture/04-akis-katalogu.md) gider; grafik bunları göremez.
+- Grafik yalnızca servis içi Java yapısı için sorgulanır: `affected`, `explain`, `path`, son çare `query`.
+- Araç kurulu değilse ajan grep'e döner; aracı kendisi kurmaz.
+- Java dosyaları `built_at_commit` değerinden beri değiştiyse ajan önce `make graph` çalıştırır (yaklaşık 3 sn).
+- `graphify-out/` değişiklikleri özellik commit'ine girmez; ana oturum commit'ten önce geri alır.
+- Bulunan her sonuç kodda doğrulanır.
+
+Bu sorgular ve `make graph` için `.claude/settings.json` içinde izin tanımlıdır; izin sorusu çıkmaz.
+
 ## Bu depoda ne işe yarıyor, ne yaramıyor (25.11.2026 denemesi)
 
 2093 düğüm, 4400 kenar; kenarların 274'ü `INFERRED` (tahmin). Sonuçlar kodla karşılaştırıldı:
