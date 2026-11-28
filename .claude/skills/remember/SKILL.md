@@ -17,7 +17,8 @@ Shared memory is committed to git, so everyone who clones the repo inherits it. 
 3. **Pick the file**:
    - `lessons.md` – gotchas and verified technical facts (problem → cause → fix).
    - `project-state.md` – what exists, what is in progress, what is next.
-   - `glossary.md` – domain and architecture terms as used in this project.
+   - `glossary.md` – domain language per bounded context (follow the format rules at its top) and
+     architecture terms as used in this project.
    - `open-questions.md` – undecided things and who should decide.
    - An architectural decision is not a memory: use `/write-adr`.
 4. **Check for an existing entry first** and update it instead of adding a duplicate. Delete entries that

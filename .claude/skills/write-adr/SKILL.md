@@ -8,6 +8,13 @@ argument-hint: "<decision title>"
 
 Decision: $ARGUMENTS
 
+0. **Does it earn an ADR?** All three must be true:
+   - **Hard to reverse:** changing our mind later costs real work (a migration, a contract, a rewrite).
+   - **Surprising without context:** a future reader would ask "why on earth is it done this way?"
+   - **A real trade-off:** there were genuine alternatives and we picked one for specific reasons.
+
+   If any is missing, do not write an ADR: say so to the user and put the reasoning in the commit or PR
+   description. A new or sharpened domain term goes into `.claude/memory/glossary.md` instead.
 1. Find the next number: `ls docs/adr/` (four digits, never reuse).
 2. Copy `${CLAUDE_SKILL_DIR}/template.md` to `docs/adr/NNNN-kisa-baslik.md` (Turkish, kebab-case).
 3. Fill every section. An ADR is short (one screen) and honest:
